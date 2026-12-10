@@ -1,4 +1,4 @@
-name: Hamburg Wetter heute
+﻿name: Hamburg Wetter heute
 
 on:
   schedule:
@@ -47,6 +47,7 @@ jobs:
           git config user.email "wetter-bot@users.noreply.github.com"
           git add public
           git commit -m "Wetter $(TZ=Europe/Berlin date +%F)" || true
+          git pull --rebase origin main
           git push
 
       - name: Push-Nachricht um 8 Uhr einplanen
