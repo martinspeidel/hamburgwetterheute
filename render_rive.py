@@ -24,10 +24,11 @@ const ICONS = __ICONS__, VERSATZ = __VERSATZ__, R = __R__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
 window.ready = false;
 const namen = Object.keys(ICONS);
+const ANZAHL = namen.length + (DATA.hero ? 1 : 0);
 const HERO = {cx: 200, cy: 360, R: 92, z: 1.2};
 let geladen = 0;
 function starte(k) {
-  const hero = (k === namen.length);
+  const hero = (k === namen.length);  // Symbol neben dem Satz (nur wenn DATA.hero gesetzt)
   const c = document.createElement('canvas');
   const z = hero ? HERO.z : 1;
   c.width = Math.round(1080 * z); c.height = Math.round(1920 * z);
@@ -61,12 +62,12 @@ function starte(k) {
       }
       r.bindViewModelInstance(inst);
       if (k === 0) r.setTextRunValue('Satz', DATA.satz);
-      if (++geladen === namen.length + 1) setTimeout(() => { window.ready = true; }, 1500);
+      if (++geladen === ANZAHL) setTimeout(() => { window.ready = true; }, 1500);
     }
   });
 }
 // Instanz 0 zuerst (Vollbild), die anderen nacheinander, jede um VERSATZ spaeter
-for (let k = 0; k <= namen.length; k++) setTimeout(() => starte(k), k * VERSATZ);
+for (let k = 0; k < ANZAHL; k++) setTimeout(() => starte(k), k * VERSATZ);
 </script></body></html>"""
 
 

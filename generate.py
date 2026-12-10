@@ -190,6 +190,9 @@ SAETZE = {  # Symbol -> Satz fuers Video (zwei Zeilen, kurz und gross)
 }
 
 
+SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
+
+
 def haupt_symbol(daten):
     from collections import Counter
     return Counter(d["symbol"] for d in daten).most_common(1)[0][0]
@@ -234,8 +237,12 @@ def main():
         datum = f"{WOCHENTAGE[jetzt.weekday()]} · {jetzt.day}. {MONATE[jetzt.month-1]} {jetzt.year}"
         from render_rive import RIV_KEY
         sym = haupt_symbol(daten)
-        hero = RIV_KEY[next(d["name"] for d in daten if d["symbol"] == sym)]
-        render_rive(daten, datum, OUT / "wetter.mp4", SAETZE.get(sym, "Das Wetter\nheute"), hero)
+        if SATZ_STATT_HAMBURG:
+            hero = RIV_KEY[next(d["name"] for d in daten if d["symbol"] == sym)]
+            satz = SAETZE.get(sym, "Das Wetter\nheute")
+        else:
+            hero, satz = None, "Hamburg"
+        render_rive(daten, datum, OUT / "wetter.mp4", satz, hero)
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
