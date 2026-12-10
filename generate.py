@@ -189,7 +189,6 @@ def baue_caption(daten, jetzt):
     tag = WOCHENTAGE[jetzt.weekday()].capitalize()
     monat = MONATE[jetzt.month - 1].capitalize()
     zeilen = [
-        "Moin Hamburg! 👋",
         f"{kopf}",
         f"{tag}, {jetzt.day}. {monat}: In Hamburg {fmt(hh['tmin'])} bis {fmt(hh['tmax'])}.",
         satz,

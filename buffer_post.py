@@ -1,11 +1,9 @@
 """Reel ueber die Buffer-API als Instagram-Reel einplanen.
 
-Umgebung: BUFFER_TOKEN, GITHUB_REPOSITORY, optional POST_UHRZEIT ("07:00", Berliner Zeit),
-          GITHUB_EVENT_NAME (bei manuellem Test: Veroeffentlichung in 3 Minuten).
+Umgebung: BUFFER_TOKEN, GITHUB_REPOSITORY. Veroeffentlichung ca. 3 Minuten nach dem Lauf.
 """
 import json, os, sys, time, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 TOKEN = os.environ["BUFFER_TOKEN"]
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -63,13 +61,8 @@ def main():
             break
     print("Video bei Buffer:", asset)
 
-    jetzt = datetime.now(timezone.utc)
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
-        faellig = jetzt + timedelta(minutes=3)
-    else:
-        h, m = (os.environ.get("POST_UHRZEIT") or "07:00").split(":")
-        lokal = datetime.now(ZoneInfo("Europe/Berlin")).replace(hour=int(h), minute=int(m), second=0, microsecond=0)
-        faellig = max(lokal.astimezone(timezone.utc), jetzt + timedelta(minutes=3))
+    # sofort veroeffentlichen: Buffer verlangt einen Zeitpunkt, wir nehmen "in 3 Minuten"
+    faellig = datetime.now(timezone.utc) + timedelta(minutes=3)
     due = faellig.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     mutation = """

@@ -63,9 +63,9 @@ jobs:
         run: |
           TS=$(TZ=Europe/Berlin date -d "today 08:00" +%s)
           curl -s -H "Delay: $TS" \
-               -H "Title: Hamburg Wetter bereit" \
+               -H "Title: Hamburg Wetter ist online" \
                -H "Click: https://github.com/${GITHUB_REPOSITORY}/blob/main/public/latest.mp4" \
-               -d "Reel von heute pruefen und freigeben." \
+               -d "Das Reel von heute wurde veroeffentlicht." \
                "https://ntfy.sh/${NTFY_TOPIC}"
 
       - name: Fehler melden (nichts wird gepostet)
