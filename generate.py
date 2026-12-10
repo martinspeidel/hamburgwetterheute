@@ -55,22 +55,27 @@ def hole_ort(lat, lon, heute):
     if not tag_h:
         raise RuntimeError("Keine Symbole fuer den Tag")
     icon = max((h["icon"] for h in tag_h), key=lambda i: RANG.index(i))
-    return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), SYMBOL[icon])
+    winde = [h["wind_speed"] for h in tag_h if h.get("wind_speed") is not None]     # km/h
+    feuchten = [h["relative_humidity"] for h in tag_h if h.get("relative_humidity") is not None]
+    if not winde or not feuchten:
+        raise RuntimeError("Keine Wind- oder Feuchtewerte fuer den Tag")
+    return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), SYMBOL[icon],
+            sum(winde) / len(winde), sum(feuchten) / len(feuchten))
 
 
 def hole_daten():
     heute = datetime.now(TZ).date().isoformat()
     ergebnis = []
     for name, lat, lon, x, y in ORTE:
-        tmin, tmax, sym = hole_ort(lat, lon, heute)
-        ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym))
+        tmin, tmax, sym, wind, feuchte = hole_ort(lat, lon, heute)
+        ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym, wind=wind, feuchte=feuchte))
     return ergebnis
 
 
 def demo_daten():
     beispiel = [("Wolke", 3, 8), ("Wolke", 3, 7), ("Regen", 3, 7), ("Schnee", 2, 7),
                 ("Sonne_Wolke", 4, 8), ("Nebel", 2, 7), ("Gewitter", 2, 8)]
-    return [dict(name=o[0], x=o[3], y=o[4], tmin=b[1], tmax=b[2], symbol=b[0])
+    return [dict(name=o[0], x=o[3], y=o[4], tmin=b[1], tmax=b[2], symbol=b[0], wind=18, feuchte=82)
             for o, b in zip(ORTE, beispiel)]
 
 
@@ -82,6 +87,10 @@ def pruefe(daten):
                 raise RuntimeError(f"Unplausible Temperatur bei {d['name']}: {t}")
         if d["tmin"] > d["tmax"]:
             raise RuntimeError(f"Tiefst > Hoechst bei {d['name']}")
+        if not (0 <= d["wind"] <= 150):
+            raise RuntimeError(f"Unplausible Windgeschwindigkeit bei {d['name']}: {d['wind']}")
+        if not (0 <= d["feuchte"] <= 100):
+            raise RuntimeError(f"Unplausible Luftfeuchte bei {d['name']}: {d['feuchte']}")
     # Gegenprobe: alle Orte duerfen nicht stark auseinanderliegen (Hamburg ist klein)
     if max(d["tmax"] for d in daten) - min(d["tmax"] for d in daten) > 8:
         raise RuntimeError("Hoechstwerte der Orte liegen unplausibel weit auseinander")
@@ -242,7 +251,9 @@ def main():
             satz = SAETZE.get(sym, "Das Wetter\nheute")
         else:
             hero, satz = None, "Hamburg"
-        render_rive(daten, datum, OUT / "wetter.mp4", satz, hero)
+        mitte = next(d for d in daten if d["name"] == "HAMBURG")
+        render_rive(daten, datum, OUT / "wetter.mp4", satz, hero,
+                    wind=f"{int(round(mitte['wind']))} km/h", feuchte=f"{int(round(mitte['feuchte']))} %")
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

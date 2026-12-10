@@ -55,6 +55,8 @@ function starte(k) {
       const vm = r.viewModelByName('HamburgWetter');
       const inst = vm.instanceByName('Instance') || vm.instance();
       inst.string('datum').value = DATA.datum;
+      inst.string('wind').value = DATA.wind;
+      inst.string('feuchte').value = DATA.feuchte;
       for (const [key, v] of Object.entries(DATA.orte)) {
         const o = inst.viewModel(key);
         o.number('symbol').value = v.symbol;
@@ -71,13 +73,14 @@ for (let k = 0; k < ANZAHL; k++) setTimeout(() => starte(k), k * VERSATZ);
 </script></body></html>"""
 
 
-def render_rive(daten, datum, mp4, satz, hero, sekunden=10):
+def render_rive(daten, datum, mp4, satz, hero, wind="", feuchte="", sekunden=10):
     import json
     from playwright.sync_api import sync_playwright
     orte = {RIV_KEY[d["name"]]: {"symbol": SYMBOL_IDX[d["symbol"]],
                                  "temp": d["temp_text"]} for d in daten}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "satz": satz, "hero": hero}, ensure_ascii=False))
+    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "satz": satz, "hero": hero,
+                                                 "wind": wind, "feuchte": feuchte}, ensure_ascii=False))
             .replace("__ICONS__", json.dumps(ICONS)).replace("__VERSATZ__", str(VERSATZ_MS)).replace("__R__", str(R))
             .replace("__RIV__", riv))
     tmp = Path(tempfile.mkdtemp())
