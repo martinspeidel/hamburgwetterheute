@@ -109,7 +109,7 @@ mutation($text: String!) {
         raise SystemExit(str(e))
     # Story mit demselben Video; ein Fehler hier darf das schon eingeplante Reel nicht kippen
     try:
-        print("Story eingeplant:", einplanen("type: story", "", ""))
+        print("Story eingeplant:", einplanen("type: story, shouldShareToFeed: false", "", ""))
     except (RuntimeError, SystemExit) as e:
         print(f"::warning::Story konnte nicht eingeplant werden: {e}")
     if art == "notification":
