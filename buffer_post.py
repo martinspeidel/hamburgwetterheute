@@ -78,7 +78,8 @@ def main():
     faellig = datetime.now(timezone.utc) + timedelta(minutes=3)
     due = faellig.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
-    mutation = """
+    def einplanen(meta, video_meta, text):
+        mutation = """
 mutation($text: String!) {
   createPost(input: {
     text: $text
@@ -86,20 +87,31 @@ mutation($text: String!) {
     schedulingType: %s
     mode: customScheduled
     dueAt: "%s"
-    assets: [{ video: { id: "%s", metadata: { thumbnailOffset: 2000 } } }]
-    metadata: { instagram: { type: reel, shouldShareToFeed: true } }
+    assets: [{ video: { id: "%s"%s } }]
+    metadata: { instagram: { %s } }
   }) {
     ... on PostActionSuccess { post { id dueAt } }
     ... on MutationError { message }
   }
-}""" % (kanal["id"], art, due, asset)
-    _, d = http(API, {"query": mutation, "variables": {"text": caption}})
-    if d.get("errors"):
-        raise SystemExit(f"GraphQL-Fehler: {json.dumps(d['errors'])[:500]}")
-    res = d["data"]["createPost"]
-    if "message" in res:
-        raise SystemExit(f"Buffer lehnt den Post ab: {res['message']}")
-    print("Eingeplant:", res["post"])
+}""" % (kanal["id"], art, due, asset, video_meta, meta)
+        _, d = http(API, {"query": mutation, "variables": {"text": text}})
+        if d.get("errors"):
+            raise RuntimeError(f"GraphQL-Fehler: {json.dumps(d['errors'])[:500]}")
+        res = d["data"]["createPost"]
+        if "message" in res:
+            raise RuntimeError(f"Buffer lehnt den Post ab: {res['message']}")
+        return res["post"]
+
+    try:
+        print("Reel eingeplant:", einplanen("type: reel, shouldShareToFeed: true",
+                                            ", metadata: { thumbnailOffset: 2000 }", caption))
+    except RuntimeError as e:
+        raise SystemExit(str(e))
+    # Story mit demselben Video; ein Fehler hier darf das schon eingeplante Reel nicht kippen
+    try:
+        print("Story eingeplant:", einplanen("type: story", "", ""))
+    except (RuntimeError, SystemExit) as e:
+        print(f"::warning::Story konnte nicht eingeplant werden: {e}")
     if art == "notification":
         print("HINWEIS: Persoenliches Profil - Buffer schickt dir zur Zeit eine Erinnerung statt automatisch zu posten.")
 

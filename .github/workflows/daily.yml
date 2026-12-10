@@ -2,8 +2,8 @@ name: Hamburg Wetter heute
 
 on:
   schedule:
-    # 04:30 und 05:30 UTC = 06:30 MEZ / 06:30 MESZ; der Schritt "Zeit pruefen" laesst nur einen Lauf durch
-    - cron: "30 4,5 * * *"
+    # 22:01 und 23:01 UTC = 00:01 MESZ / 00:01 MEZ; der Schritt "Zeit pruefen" laesst nur einen Lauf durch
+    - cron: "1 22,23 * * *"
   workflow_dispatch:   # manuell startbar (Test)
     inputs:
       nur_pruefen:
@@ -20,11 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Zeit pruefen (nur der Lauf um 6 Uhr Berliner Zeit)
+      - name: Zeit pruefen (nur der Lauf um 0:01 Uhr Berliner Zeit)
         id: zeit
         run: |
           H=$(TZ=Europe/Berlin date +%H)
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$H" = "06" ]; then echo "go=true" >> $GITHUB_OUTPUT; else echo "go=false" >> $GITHUB_OUTPUT; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$H" = "00" ]; then echo "go=true" >> $GITHUB_OUTPUT; else echo "go=false" >> $GITHUB_OUTPUT; fi
 
       - uses: actions/setup-python@v5
         if: steps.zeit.outputs.go == 'true'
@@ -55,7 +55,7 @@ jobs:
           git pull --rebase origin main
           git push
 
-      - name: Reel bei Buffer einplanen (Instagram)
+      - name: Reel und Story bei Buffer einplanen (Instagram)
         if: steps.zeit.outputs.go == 'true'
         env:
           BUFFER_TOKEN: ${{ secrets.BUFFER_TOKEN }}
