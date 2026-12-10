@@ -5,6 +5,11 @@ on:
     # 04:30 und 05:30 UTC = 06:30 MEZ / 06:30 MESZ; der Schritt "Zeit pruefen" laesst nur einen Lauf durch
     - cron: "30 4,5 * * *"
   workflow_dispatch:   # manuell startbar (Test)
+    inputs:
+      nur_pruefen:
+        description: "Nur Buffer-Kanal pruefen, nichts posten"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -54,10 +59,11 @@ jobs:
         if: steps.zeit.outputs.go == 'true'
         env:
           BUFFER_TOKEN: ${{ secrets.BUFFER_TOKEN }}
+          NUR_PRUEFEN: ${{ inputs.nur_pruefen }}
         run: python buffer_post.py
 
       - name: Push-Nachricht um 8 Uhr einplanen
-        if: steps.zeit.outputs.go == 'true'
+        if: steps.zeit.outputs.go == 'true' && inputs.nur_pruefen != true
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |

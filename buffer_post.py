@@ -37,7 +37,20 @@ def main():
     if not ig:
         raise SystemExit("Kein Instagram-Kanal in Buffer gefunden")
     kanal = ig[0]
-    print("Kanal:", kanal["name"], kanal.get("type"))
+    print("Kanal:", kanal["name"], "| Typ:", kanal.get("type"))
+    # Diagnose: steht der Kanal in Buffer auf "Erinnerungen statt direkt posten"?
+    try:
+        info = gql('query { channels(input: { organizationId: "%s" }) { id service type '
+                   'metadata { ... on InstagramMetadata { defaultToReminders } } } }' % org)["channels"]
+        mine = next(k for k in info if k["id"] == kanal["id"])
+        print("Diagnose:", json.dumps(mine))
+        if (mine.get("metadata") or {}).get("defaultToReminders"):
+            print("HINWEIS: Der Kanal steht in Buffer auf Erinnerungen (defaultToReminders=true).")
+    except BaseException as e:   # reine Diagnose, darf den Lauf nicht stoppen
+        print("Diagnose nicht moeglich:", e)
+    if os.environ.get("NUR_PRUEFEN") == "true":
+        print("Nur-Pruefen-Modus: nichts wird gepostet.")
+        return
     # Persoenliche Instagram-Profile koennen nur Erinnerungen ("notification"), kein Auto-Posting
     art = "notification" if kanal.get("type") == "profile" else "automatic"
 
