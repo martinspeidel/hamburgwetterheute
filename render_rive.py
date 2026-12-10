@@ -11,8 +11,8 @@ SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4,
 # Mittelpunkte der Wetter-Symbole auf der 1080x1920-Flaeche (muessen zum Layout in Rive passen).
 # Jedes Symbol ausser dem ersten wird von einer eigenen Rive-Instanz in einem kleinen Rundfenster
 # gezeigt, die etwas spaeter gestartet wurde -> die Animationen laufen versetzt.
-ICONS = {"Eimsbuettel": (286, 710), "Nord": (580, 724), "Wandsbek": (830, 859), "Altona": (215, 990),
-         "Mitte": (535, 1052), "Bergedorf": (835, 1275), "Harburg": (510, 1375)}
+ICONS = {"Eimsbuettel": (286, 670), "Nord": (580, 684), "Wandsbek": (830, 819), "Altona": (215, 950),
+         "Mitte": (535, 1012), "Bergedorf": (835, 1235), "Harburg": (510, 1335)}
 VERSATZ_MS = 430   # Abstand der Startzeiten (eine Schleife dauert 3 s -> 7 Orte gleichmaessig verteilt)
 R = 76             # Radius des Rundfensters um ein Symbol
 
@@ -24,20 +24,25 @@ const ICONS = __ICONS__, VERSATZ = __VERSATZ__, R = __R__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
 window.ready = false;
 const namen = Object.keys(ICONS);
+const HERO = {cx: 200, cy: 360, R: 92, z: 1.2};
 let geladen = 0;
 function starte(k) {
+  const hero = (k === namen.length);
   const c = document.createElement('canvas');
-  c.width = 1080; c.height = 1920;
-  c.style.cssText = 'position:absolute;width:1080px;height:1920px;';
+  const z = hero ? HERO.z : 1;
+  c.width = Math.round(1080 * z); c.height = Math.round(1920 * z);
+  c.style.cssText = `position:absolute;width:${c.width}px;height:${c.height}px;`;
   if (k === 0) {
     c.style.left = '0px'; c.style.top = '0px';
     document.body.appendChild(c);
   } else {
-    // kleines Rundfenster um das Symbol, in dem die (versetzt laufende) Instanz sichtbar ist
-    const [cx, cy] = ICONS[namen[k]];
+    // kleines Rundfenster um ein Symbol, in dem die (versetzt laufende) Instanz sichtbar ist
+    const [cx, cy] = hero ? ICONS[DATA.hero] : ICONS[namen[k]];
+    const Rr = hero ? HERO.R : R;
     const f = document.createElement('div');
-    f.style.cssText = `position:absolute;left:${cx - R}px;top:${cy - R}px;width:${2 * R}px;height:${2 * R}px;overflow:hidden;border-radius:50%;`;
-    c.style.left = `${-(cx - R)}px`; c.style.top = `${-(cy - R)}px`;
+    const fx = hero ? HERO.cx : cx, fy = hero ? HERO.cy : cy;
+    f.style.cssText = `position:absolute;left:${fx - Rr}px;top:${fy - Rr}px;width:${2 * Rr}px;height:${2 * Rr}px;overflow:hidden;border-radius:50%;`;
+    c.style.left = `${Rr - cx * z}px`; c.style.top = `${Rr - cy * z}px`;
     f.appendChild(c);
     document.body.appendChild(f);
   }
@@ -55,22 +60,23 @@ function starte(k) {
         o.string('temperatur').value = v.temp;
       }
       r.bindViewModelInstance(inst);
-      if (++geladen === namen.length) setTimeout(() => { window.ready = true; }, 1500);
+      if (k === 0) r.setTextRunValue('Satz', DATA.satz);
+      if (++geladen === namen.length + 1) setTimeout(() => { window.ready = true; }, 1500);
     }
   });
 }
 // Instanz 0 zuerst (Vollbild), die anderen nacheinander, jede um VERSATZ spaeter
-namen.forEach((n, k) => setTimeout(() => starte(k), k * VERSATZ));
+for (let k = 0; k <= namen.length; k++) setTimeout(() => starte(k), k * VERSATZ);
 </script></body></html>"""
 
 
-def render_rive(daten, datum, mp4, sekunden=10):
+def render_rive(daten, datum, mp4, satz, hero, sekunden=10):
     import json
     from playwright.sync_api import sync_playwright
     orte = {RIV_KEY[d["name"]]: {"symbol": SYMBOL_IDX[d["symbol"]],
                                  "temp": d["temp_text"]} for d in daten}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte}, ensure_ascii=False))
+    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "satz": satz, "hero": hero}, ensure_ascii=False))
             .replace("__ICONS__", json.dumps(ICONS)).replace("__VERSATZ__", str(VERSATZ_MS)).replace("__R__", str(R))
             .replace("__RIV__", riv))
     tmp = Path(tempfile.mkdtemp())

@@ -178,6 +178,23 @@ TEXTE = {  # Symbol -> (Ueberschrift, Satz fuers Umland)
 }
 
 
+SAETZE = {  # Symbol -> Satz fuers Video (zwei Zeilen, kurz und gross)
+    "Sonne": "Heute scheint\ndie Sonne",
+    "Sonne_Wolke": "Mal Sonne,\nmal Wolken",
+    "Wolke": "Heute bleibt\nes grau",
+    "Regen": "Nimm heute\nden Schirm mit",
+    "Schnee": "Heute fällt\nSchnee",
+    "Gewitter": "Heute kann es\ngewittern",
+    "Nebel": "Heute ist es\nneblig",
+    "Mond": "Klare Nacht",
+}
+
+
+def haupt_symbol(daten):
+    from collections import Counter
+    return Counter(d["symbol"] for d in daten).most_common(1)[0][0]
+
+
 def baue_caption(daten, jetzt):
     """Regelbasierte Caption aus den Wetterdaten (keine KI, keine Token)."""
     from collections import Counter
@@ -215,7 +232,10 @@ def main():
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
         datum = f"{WOCHENTAGE[jetzt.weekday()]} · {jetzt.day}. {MONATE[jetzt.month-1]} {jetzt.year}"
-        render_rive(daten, datum, OUT / "wetter.mp4")
+        from render_rive import RIV_KEY
+        sym = haupt_symbol(daten)
+        hero = RIV_KEY[next(d["name"] for d in daten if d["symbol"] == sym)]
+        render_rive(daten, datum, OUT / "wetter.mp4", SAETZE.get(sym, "Das Wetter\nheute"), hero)
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
