@@ -1,0 +1,71 @@
+name: Hamburg Wetter taeglich
+
+on:
+  schedule:
+    # 04:30 und 05:30 UTC = 06:30 MEZ / 06:30 MESZ; der Schritt "Zeit pruefen" laesst nur einen Lauf durch
+    - cron: "30 4,5 * * *"
+  workflow_dispatch:   # manuell startbar (Test)
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zeit pruefen (nur der Lauf um 6 Uhr Berliner Zeit)
+        id: zeit
+        run: |
+          H=$(TZ=Europe/Berlin date +%H)
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$H" = "06" ]; then echo "go=true" >> $GITHUB_OUTPUT; else echo "go=false" >> $GITHUB_OUTPUT; fi
+
+      - uses: actions/setup-python@v5
+        if: steps.zeit.outputs.go == 'true'
+        with: { python-version: "3.12" }
+
+      - name: Abhaengigkeiten
+        if: steps.zeit.outputs.go == 'true'
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y ffmpeg
+
+      - name: Daten holen, pruefen, Video bauen
+        if: steps.zeit.outputs.go == 'true'
+        run: python generate.py
+
+      - name: Video im Repository ablegen
+        if: steps.zeit.outputs.go == 'true'
+        run: |
+          mkdir -p public
+          cp out/wetter.mp4 public/latest.mp4
+          cp out/wetter.png public/latest.png
+          cp out/caption.txt public/latest.txt
+          git config user.name "wetter-bot"
+          git config user.email "wetter-bot@users.noreply.github.com"
+          git add public
+          git commit -m "Wetter $(TZ=Europe/Berlin date +%F)" || true
+          git push
+
+      - name: Push-Nachricht um 8 Uhr einplanen
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          TS=$(TZ=Europe/Berlin date -d "today 08:00" +%s)
+          curl -s -H "Delay: $TS" \
+               -H "Title: Hamburg Wetter bereit" \
+               -H "Click: https://github.com/${GITHUB_REPOSITORY}/blob/main/public/latest.mp4" \
+               -d "Reel von heute pruefen und freigeben." \
+               "https://ntfy.sh/${NTFY_TOPIC}"
+
+      - name: Fehler melden (nichts wird gepostet)
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          curl -s -H "Title: Hamburg Wetter FEHLER" -H "Priority: high" \
+               -d "Heute wurde kein Reel erstellt. Details im GitHub-Actions-Log." \
+               "https://ntfy.sh/${NTFY_TOPIC}"
