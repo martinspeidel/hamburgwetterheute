@@ -1,4 +1,4 @@
-﻿"""Spielt assets/hamburg.riv im Browser ab (mit allen Animationen), setzt die Tageswerte
+"""Spielt assets/hamburg.riv im Browser ab (mit allen Animationen), setzt die Tageswerte
 und nimmt daraus ein MP4 auf (1080x1920, ca. 7 s)."""
 import base64, shutil, subprocess, tempfile, time
 from pathlib import Path
@@ -55,7 +55,6 @@ function starte(k) {
         o.string('temperatur').value = v.temp;
       }
       r.bindViewModelInstance(inst);
-      try { r.setTextRunValue('Quelle', DATA.quelle); } catch (e) {}
       if (++geladen === namen.length) setTimeout(() => { window.ready = true; }, 1500);
     }
   });
@@ -71,11 +70,7 @@ def render_rive(daten, datum, mp4, sekunden=10):
     orte = {RIV_KEY[d["name"]]: {"symbol": SYMBOL_IDX[d["symbol"]],
                                  "temp": d["temp_text"]} for d in daten}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    stand = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%H:%M")
-    quelle = f"Wetterdaten: Deutscher Wetterdienst (DWD), Abruf {stand} Uhr\nKarte: © OpenStreetMap-Mitwirkende"
-    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "quelle": quelle}, ensure_ascii=False))
+    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte}, ensure_ascii=False))
             .replace("__ICONS__", json.dumps(ICONS)).replace("__VERSATZ__", str(VERSATZ_MS)).replace("__R__", str(R))
             .replace("__RIV__", riv))
     tmp = Path(tempfile.mkdtemp())
