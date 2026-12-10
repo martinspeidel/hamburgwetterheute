@@ -50,6 +50,12 @@ jobs:
           git pull --rebase origin main
           git push
 
+      - name: Reel bei Buffer einplanen (Instagram)
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          BUFFER_TOKEN: ${{ secrets.BUFFER_TOKEN }}
+        run: python buffer_post.py
+
       - name: Push-Nachricht um 8 Uhr einplanen
         if: steps.zeit.outputs.go == 'true'
         env:
