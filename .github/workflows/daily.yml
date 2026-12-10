@@ -1,4 +1,4 @@
-name: Hamburg Wetter taeglich
+name: Hamburg Wetter heute
 
 on:
   schedule:
