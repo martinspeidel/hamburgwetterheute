@@ -104,7 +104,7 @@ mutation($text: String!) {
 
     try:
         print("Reel eingeplant:", einplanen("type: reel, shouldShareToFeed: true",
-                                            ", metadata: { thumbnailOffset: 2000 }", caption))
+                                            ", metadata: { thumbnailOffset: 4000 }", caption))
     except RuntimeError as e:
         raise SystemExit(str(e))
     # Story mit demselben Video; ein Fehler hier darf das schon eingeplante Reel nicht kippen
