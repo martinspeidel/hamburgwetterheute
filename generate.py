@@ -40,6 +40,19 @@ SYMBOL = {"clear-day": "Sonne", "clear-night": "Sonne", "partly-cloudy-day": "So
           "rain": "Regen", "sleet": "Regen", "snow": "Schnee", "hail": "Gewitter", "thunderstorm": "Gewitter"}
 
 
+SCHWERE = ["Sonne", "Sonne_Wolke", "Wolke", "Nebel", "Regen", "Schnee", "Gewitter"]   # aufsteigend "schlechter"
+
+
+def waehle_symbol(icons):
+    """Tagessymbol aus den Stunden-Icons (6-20 Uhr): das haeufigste Wetter gewinnt,
+    bei Gleichstand das schlechtere; Gewitter schon ab 2 Stunden."""
+    from collections import Counter
+    zaehler = Counter(SYMBOL[i] for i in icons)
+    if zaehler["Gewitter"] >= 2:
+        return "Gewitter"
+    return max(zaehler, key=lambda s: (zaehler[s], SCHWERE.index(s)))
+
+
 def hole_ort(lat, lon, heute):
     from datetime import timedelta
     morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
@@ -54,12 +67,12 @@ def hole_ort(lat, lon, heute):
     tag_h = [h for h in tag if 6 <= int(h["timestamp"][11:13]) <= 20 and h.get("icon")]
     if not tag_h:
         raise RuntimeError("Keine Symbole fuer den Tag")
-    icon = max((h["icon"] for h in tag_h), key=lambda i: RANG.index(i))
+    sym_tag = waehle_symbol([h["icon"] for h in tag_h])
     winde = [h["wind_speed"] for h in tag_h if h.get("wind_speed") is not None]     # km/h
     feuchten = [h["relative_humidity"] for h in tag_h if h.get("relative_humidity") is not None]
     if not winde or not feuchten:
         raise RuntimeError("Keine Wind- oder Feuchtewerte fuer den Tag")
-    return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), SYMBOL[icon],
+    return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), sym_tag,
             sum(winde) / len(winde), sum(feuchten) / len(feuchten))
 
 
