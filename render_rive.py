@@ -45,7 +45,7 @@ def tinten(argb):
     return {"tinte": voll, "tinteHalb": halb}
 
 
-HTML = """<html><body style="margin:0;background:#0D1020;position:relative;width:1080px;height:1920px;overflow:hidden">
+HTML = """<html><body style="margin:0;background:#0B1A52;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script>
 // Eigene, schrittweise Uhr: jeder Aufruf von __step() ist genau ein Bild. So laeuft die Animation
 // gleichmaessig und jedes Bild wird einzeln abfotografiert.
