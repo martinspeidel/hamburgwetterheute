@@ -9,4 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Zeitplan hat ausgeloest: $(date -u) UTC"
+      - name: Uhrzeit ausgeben
+        run: |
+          echo "Zeitplan hat ausgeloest"
+          date -u
