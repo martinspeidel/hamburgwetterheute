@@ -266,14 +266,13 @@ SAETZE = {  # Symbol -> Satz fuers Video (eine Zeile, Rive-Textfeld 960 px breit
 }
 
 # Verlaufsfarben je Tageszeit (ARGB). Bei Wolken/Niederschlag: mittags weiss statt gelb, abends weisshellblau statt lila.
-FARBEN = {6: 0xFF6B93EA, 12: 0xFFF6DE8D, 18: 0xFFC9BEF0, 22: 0xFF162A6E}
+FARBEN = {6: 0xFFE6EEFB, 12: 0xFFA4B2D6, 18: 0xFF6176B1, 22: 0xFF1F3A8C}   # senkrechter Verlauf: unten hell, oben dunkel
 TRUEB = {"Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"}
 TRUEB_FARBEN = {12: 0xFFF4F6FA, 18: 0xFFE2EAF9}
 
 
 def verlauf_farben(zeiten):
-    return {f"farbe{h}": (TRUEB_FARBEN[h] if h in TRUEB_FARBEN and z["symbol"] in TRUEB else FARBEN[h])
-            for h, z in zeiten.items()}
+    return {f"farbe{h}": FARBEN[h] for h in zeiten}
 
 
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"

@@ -37,12 +37,9 @@ HELL_AB = 165   # Hintergrund heller als das -> dunkelblaue Schrift (positiv), s
 
 
 def tinten(argb):
-    """Schrift-/Iconfarbe passend zum Verlaufsabschnitt: dunkel auf hell, weiss auf dunkel (ARGB-Ints)."""
-    r, g, b = (argb >> 16) & 255, (argb >> 8) & 255, argb & 255
-    c = NAVY if 0.299 * r + 0.587 * g + 0.114 * b >= HELL_AB else WEISS
-    voll = (0xFF << 24) | (c[0] << 16) | (c[1] << 8) | c[2]
-    halb = (0x99 << 24) | (c[0] << 16) | (c[1] << 8) | c[2]
-    return {"tinte": voll, "tinteHalb": halb}
+    """Icons, Uhrzeiten, Titel weiss; Gradzahlen dunkelblau (ARGB-Ints)."""
+    weiss = 0xFFFFFFFF
+    return {"tinte": weiss, "tinteHalb": 0x99FFFFFF, "tinteZahl": 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]}
 
 
 HTML = """<html><body style="margin:0;background:#0B1A52;position:relative;width:1080px;height:1920px;overflow:hidden">
@@ -80,7 +77,7 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
       o.number('symbol').value = v.symbol;
       o.string('temperatur').value = v.temp;
       o.boolean('laeuft').value = false;
-      o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb;
+      o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb; o.color('tinteZahl').value = v.tinteZahl;
     }
     r.bindViewModelInstance(inst);
     window.ready = true;
