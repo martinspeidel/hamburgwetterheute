@@ -1,0 +1,12 @@
+name: Test Zeitplan (nur Ausgabe, postet nichts)
+
+on:
+  schedule:
+    # 09:40 UTC = 10:40 MEZ, einmaliger Test des Zeitplans
+    - cron: "40 9 * * *"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Zeitplan hat ausgeloest: $(date -u) UTC"
