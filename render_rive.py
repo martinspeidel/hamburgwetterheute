@@ -11,12 +11,14 @@ SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4,
 # Mittelpunkte der Wetter-Symbole auf der 1080x1920-Flaeche (muessen zum Layout in Rive passen).
 # Jedes Symbol ausser dem ersten wird von einer eigenen Rive-Instanz in einem kleinen Rundfenster
 # gezeigt, die etwas spaeter gestartet wurde -> die Animationen laufen versetzt.
-ICONS = {"Eimsbuettel": (286, 670), "Nord": (580, 684), "Wandsbek": (830, 819), "Altona": (215, 950),
-         "Mitte": (535, 1012), "Bergedorf": (835, 1235), "Harburg": (510, 1335)}
-VERSATZ_MS = 430   # Abstand der Startzeiten (eine Schleife dauert 3 s -> 7 Orte gleichmaessig verteilt)
-R = 76             # Radius des Rundfensters um ein Symbol
+# Vier Tageszeiten-Karten: Altona = 6 Uhr, Mitte = 12 Uhr, Eimsbuettel = 18 Uhr, Wandsbek = 22 Uhr
+# (die Namen stammen noch aus dem alten Karten-Layout, die Datenanbindung in Rive blieb gleich)
+ZEIT_KEY = {6: "Altona", 12: "Mitte", 18: "Eimsbuettel", 22: "Wandsbek"}
+ICONS = {"Altona": (174, 968), "Mitte": (426, 968), "Eimsbuettel": (678, 968), "Wandsbek": (930, 968)}
+VERSATZ_MS = 750   # Abstand der Startzeiten, damit die vier Symbole versetzt animieren
+R = 70             # Radius des Rundfensters um ein Symbol
 
-HTML = """<html><body style="margin:0;background:#EEF1F3;position:relative;width:1080px;height:1920px;overflow:hidden">
+HTML = """<html><body style="margin:0;background:#FCFDFE;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
 <script>
 const DATA = __DATA__;
@@ -57,13 +59,15 @@ function starte(k) {
       inst.string('datum').value = DATA.datum;
       inst.string('wind').value = DATA.wind;
       inst.string('feuchte').value = DATA.feuchte;
+      inst.string('satz').value = DATA.satz;
+      inst.string('sonnenaufgang').value = DATA.sonnenaufgang;
+      inst.string('sonnenuntergang').value = DATA.sonnenuntergang;
       for (const [key, v] of Object.entries(DATA.orte)) {
         const o = inst.viewModel(key);
         o.number('symbol').value = v.symbol;
         o.string('temperatur').value = v.temp;
       }
       r.bindViewModelInstance(inst);
-      if (k === 0) r.setTextRunValue('Satz', DATA.satz);
       if (++geladen === ANZAHL) setTimeout(() => { window.ready = true; }, 1500);
     }
   });
@@ -73,14 +77,14 @@ for (let k = 0; k < ANZAHL; k++) setTimeout(() => starte(k), k * VERSATZ);
 </script></body></html>"""
 
 
-def render_rive(daten, datum, mp4, satz, hero, wind="", feuchte="", sekunden=10):
+def render_rive(zeiten, datum, mp4, satz, hero, wind="", feuchte="", sonnenaufgang="", sonnenuntergang="", sekunden=10):
     import json
     from playwright.sync_api import sync_playwright
-    orte = {RIV_KEY[d["name"]]: {"symbol": SYMBOL_IDX[d["symbol"]],
-                                 "temp": d["temp_text"]} for d in daten}
+    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"]} for h, z in zeiten.items()}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
     html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "satz": satz, "hero": hero,
-                                                 "wind": wind, "feuchte": feuchte}, ensure_ascii=False))
+                                                 "wind": wind, "feuchte": feuchte,
+                                                 "sonnenaufgang": sonnenaufgang, "sonnenuntergang": sonnenuntergang}, ensure_ascii=False))
             .replace("__ICONS__", json.dumps(ICONS)).replace("__VERSATZ__", str(VERSATZ_MS)).replace("__R__", str(R))
             .replace("__RIV__", riv))
     tmp = Path(tempfile.mkdtemp())

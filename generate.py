@@ -76,10 +76,62 @@ def hole_ort(lat, lon, heute):
             sum(winde) / len(winde), sum(feuchten) / len(feuchten))
 
 
-def hole_daten():
+SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
+ZEITEN = (6, 12, 18, 22)
+HAMBURG_LAT, HAMBURG_LON = 53.551, 9.994
+
+
+def hole_zeiten(heute):
+    """Temperatur und Symbol von Hamburg um 6, 12, 18 und 22 Uhr (stuendliche DWD-Werte)."""
+    from datetime import timedelta
+    morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
+    url = (f"https://api.brightsky.dev/weather?lat={HAMBURG_LAT}&lon={HAMBURG_LON}&date={heute}"
+           f"&last_date={morgen}&tz=Europe%2FBerlin")
+    req = urllib.request.Request(url, headers={"User-Agent": "hamburg-wetter-reel"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        w = json.load(r)["weather"]
+    stunden = {int(h["timestamp"][11:13]): h for h in w if h["timestamp"].startswith(heute)}
+    zeiten = {}
+    for std in ZEITEN:
+        h = stunden.get(std)
+        if not h or h.get("temperature") is None or not h.get("icon"):
+            raise RuntimeError(f"Wert fuer {std} Uhr fehlt")
+        if not (-30 <= h["temperature"] <= 42):
+            raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
+        zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"]}
+    return zeiten
+
+
+def sonnenzeiten(datum, lat=HAMBURG_LAT, lon=HAMBURG_LON):
+    """Sonnenauf- und -untergang (Ortszeit Berlin, 'HH:MM') nach der NOAA-Naeherung."""
+    import math
+    from datetime import date, timedelta
+    d = datum if isinstance(datum, date) else date.fromisoformat(datum)
+    n = d.timetuple().tm_yday
+    g = 2 * math.pi / 365 * (n - 1)
+    eqz = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g)
+                    - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+            + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    la = math.radians(lat)
+    cosh = (math.cos(math.radians(90.833)) / (math.cos(la) * math.cos(decl))) - math.tan(la) * math.tan(decl)
+    h = math.degrees(math.acos(max(-1, min(1, cosh))))
+    utc_auf = 720 - 4 * (lon + h) - eqz      # Minuten ab 0 Uhr UTC
+    utc_unter = 720 - 4 * (lon - h) - eqz
+    mitternacht = datetime(d.year, d.month, d.day, tzinfo=ZoneInfo("UTC"))
+
+    def hhmm(m):
+        t = (mitternacht + timedelta(minutes=round(m))).astimezone(TZ)
+        return t.strftime("%H:%M")
+    return hhmm(utc_auf), hhmm(utc_unter)
+
+
+def hole_daten(nur_hamburg=False):
     heute = datetime.now(TZ).date().isoformat()
     ergebnis = []
     for name, lat, lon, x, y in ORTE:
+        if nur_hamburg and name != "HAMBURG":
+            continue
         tmin, tmax, sym, wind, feuchte = hole_ort(lat, lon, heute)
         ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym, wind=wind, feuchte=feuchte))
     return ergebnis
@@ -248,25 +300,31 @@ def main():
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
-    daten = demo_daten() if a.demo else hole_daten()
+    rive = (ROOT / "assets/hamburg.riv").exists() and not a.static
+    daten = demo_daten() if a.demo else hole_daten(nur_hamburg=rive)
+    if a.demo and rive:
+        daten = [d for d in daten if d["name"] == "HAMBURG"]
     pruefe(daten)
     (OUT / "daten.json").write_text(json.dumps(daten, ensure_ascii=False, indent=1), encoding="utf-8")
     for d in daten:
         d["temp_text"] = f"{fmt(d['tmin'])} / {fmt(d['tmax'])}"
-    if (ROOT / "assets/hamburg.riv").exists() and not a.static:
+    if rive:
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
-        datum = f"{WOCHENTAGE[jetzt.weekday()]} · {jetzt.day}. {MONATE[jetzt.month-1]} {jetzt.year}"
-        from render_rive import RIV_KEY
-        sym = haupt_symbol(daten)
-        if SATZ_STATT_HAMBURG:
-            hero = RIV_KEY[next(d["name"] for d in daten if d["symbol"] == sym)]
-            satz = SAETZE.get(sym, "Das Wetter\nheute")
+        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()}, {jetzt.day}. {MONATE[jetzt.month-1].capitalize()} {jetzt.year}"
+        heute = jetzt.date().isoformat()
+        if a.demo:
+            zeiten = {6: {"symbol": "Nebel", "temp": "3°"}, 12: {"symbol": "Regen", "temp": "12°"},
+                      18: {"symbol": "Sonne_Wolke", "temp": "10°"}, 22: {"symbol": "Mond", "temp": "3°"}}
         else:
-            hero, satz = None, "Hamburg"
+            zeiten = hole_zeiten(heute)
+        sym = haupt_symbol(daten)
+        satz = SAETZE.get(sym, "Das Wetter\nheute")
+        auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
-        render_rive(daten, datum, OUT / "wetter.mp4", satz, hero,
-                    wind=f"{int(round(mitte['wind']))} km/h", feuchte=f"{int(round(mitte['feuchte']))} %")
+        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, None,
+                    wind=f"{int(round(mitte['wind']))} km/h", feuchte=f"{int(round(mitte['feuchte']))} %",
+                    sonnenaufgang=auf, sonnenuntergang=unter)
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
