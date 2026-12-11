@@ -37,10 +37,10 @@ RANG = ["clear-day", "clear-night", "partly-cloudy-day", "partly-cloudy-night", 
         "wind", "fog", "rain", "sleet", "snow", "hail", "thunderstorm"]
 SYMBOL = {"clear-day": "Sonne", "clear-night": "Sonne", "partly-cloudy-day": "Sonne_Wolke",
           "partly-cloudy-night": "Sonne_Wolke", "cloudy": "Wolke", "wind": "Wolke", "fog": "Nebel",
-          "rain": "Regen", "sleet": "Regen", "snow": "Schnee", "hail": "Gewitter", "thunderstorm": "Gewitter"}
+          "rain": "Regen", "sleet": "Schneeregen", "snow": "Schnee", "hail": "Gewitter", "thunderstorm": "Gewitter"}
 
 
-SCHWERE = ["Sonne", "Sonne_Wolke", "Wolke", "Nebel", "Regen", "Schnee", "Gewitter"]   # aufsteigend "schlechter"
+SCHWERE = ["Sonne", "Sonne_Wolke", "Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"]   # aufsteigend "schlechter"
 
 
 def waehle_symbol(icons):
@@ -245,6 +245,7 @@ TEXTE = {  # Symbol -> (Ueberschrift, Satz fuers Umland)
     "Sonne_Wolke": ("Sonne und Wolken im Wechsel ⛅", "Ein Mix aus Sonne und Wolken."),
     "Wolke": ("Bewölkter Tag ☁️", "Es bleibt meist grau und bewölkt."),
     "Regen": ("Regenschirm nicht vergessen ☔", "Es regnet im ganzen Raum Hamburg, nimm den Schirm mit."),
+    "Schneeregen": ("Schneeregen in Hamburg 🌨️", "Es gibt Schneeregen, Vorsicht auf glatten Wegen."),
     "Schnee": ("Schnee in Hamburg ❄️", "Es schneit, Vorsicht auf glatten Wegen."),
     "Gewitter": ("Gewitter möglich ⛈️", "Gewittergefahr, bleib im Zweifel drinnen."),
     "Nebel": ("Nebliger Tag 🌫️", "Es ist neblig, fahr vorsichtig."),
@@ -252,16 +253,27 @@ TEXTE = {  # Symbol -> (Ueberschrift, Satz fuers Umland)
 }
 
 
-SAETZE = {  # Symbol -> Satz fuers Video (zwei Zeilen, kurz und gross)
-    "Sonne": "Heute scheint\ndie Sonne",
-    "Sonne_Wolke": "Mal Sonne,\nmal Wolken",
-    "Wolke": "Heute bleibt\nes grau",
-    "Regen": "Nimm heute\nden Schirm mit",
-    "Schnee": "Heute fällt\nSchnee",
-    "Gewitter": "Heute kann es\ngewittern",
-    "Nebel": "Heute ist es\nneblig",
-    "Mond": "Klare Nacht",
+SAETZE = {  # Symbol -> Satz fuers Video (eine Zeile, Rive-Textfeld 960 px breit)
+    "Sonne": "Heute scheint die Sonne.",
+    "Sonne_Wolke": "Mal Sonne, mal Wolken.",
+    "Wolke": "Heute bleibt es grau.",
+    "Regen": "Nimm heute den Schirm mit.",
+    "Schneeregen": "Heute gibt es Schneeregen.",
+    "Schnee": "Heute fällt Schnee.",
+    "Gewitter": "Heute kann es gewittern.",
+    "Nebel": "Heute ist es neblig.",
+    "Mond": "Klare Nacht.",
 }
+
+# Verlaufsfarben je Tageszeit (ARGB). Bei Wolken/Niederschlag: mittags weiss statt gelb, abends weisshellblau statt lila.
+FARBEN = {6: 0xFF6B93EA, 12: 0xFFF6DE8D, 18: 0xFFC9BEF0, 22: 0xFF162A6E}
+TRUEB = {"Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"}
+TRUEB_FARBEN = {12: 0xFFF4F6FA, 18: 0xFFE2EAF9}
+
+
+def verlauf_farben(zeiten):
+    return {f"farbe{h}": (TRUEB_FARBEN[h] if h in TRUEB_FARBEN and z["symbol"] in TRUEB else FARBEN[h])
+            for h, z in zeiten.items()}
 
 
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
@@ -311,20 +323,20 @@ def main():
     if rive:
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
-        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()}, {jetzt.day}. {MONATE[jetzt.month-1].capitalize()} {jetzt.year}"
+        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()[:2]}, {jetzt.day:02d}.{jetzt.month:02d}."
         heute = jetzt.date().isoformat()
         if a.demo:
-            zeiten = {6: {"symbol": "Nebel", "temp": "3°"}, 12: {"symbol": "Regen", "temp": "12°"},
-                      18: {"symbol": "Sonne_Wolke", "temp": "10°"}, 22: {"symbol": "Mond", "temp": "3°"}}
+            zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
+                      18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Wolke", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
-        sym = haupt_symbol(daten)
+        sym = "Regen" if a.demo else haupt_symbol(daten)
         satz = SAETZE.get(sym, "Das Wetter\nheute")
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
-        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, None,
-                    wind=f"{int(round(mitte['wind']))} km/h", feuchte=f"{int(round(mitte['feuchte']))} %",
-                    sonnenaufgang=auf, sonnenuntergang=unter)
+        render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
+                    wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

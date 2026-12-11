@@ -1,27 +1,54 @@
-"""Spielt assets/hamburg.riv im Browser ab (mit allen Animationen), setzt die Tageswerte
-und nimmt daraus ein MP4 auf (1080x1920, ca. 7 s)."""
-import base64, shutil, subprocess, tempfile, time
+"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 10 s, 60 fps).
+
+Die Rive-Datei bringt Layout, Icon-Loops und die Aufbau-Animation (2 s) mit. Nur das Hochzaehlen von
+Wind und Feuchte (inkl. Fuellung des Kreises) wird hier pro Bild gesetzt, mit der gleichen Zeitachse
+wie die Rive-Animation."""
+import base64, json, shutil, subprocess, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-RIV_KEY = {"PINNEBERG": "Altona", "ELMSHORN": "Eimsbuettel", "NORDERSTEDT": "Nord", "AHRENSBURG": "Wandsbek",
-           "HAMBURG": "Mitte", "GEESTHACHT": "Bergedorf", "BUCHHOLZ": "Harburg"}
-SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4, "Gewitter": 5, "Nebel": 6, "Mond": 7}
-
-# Mittelpunkte der Wetter-Symbole auf der 1080x1920-Flaeche (muessen zum Layout in Rive passen).
-# Jedes Symbol ausser dem ersten wird von einer eigenen Rive-Instanz in einem kleinen Rundfenster
-# gezeigt, die etwas spaeter gestartet wurde -> die Animationen laufen versetzt.
-# Vier Tageszeiten-Karten: Altona = 6 Uhr, Mitte = 12 Uhr, Eimsbuettel = 18 Uhr, Wandsbek = 22 Uhr
-# (die Namen stammen noch aus dem alten Karten-Layout, die Datenanbindung in Rive blieb gleich)
+# Tageszeit -> Name des Datenfelds in Rive (Namen stammen aus dem alten Layout, die Anbindung blieb)
 ZEIT_KEY = {6: "Altona", 12: "Mitte", 18: "Eimsbuettel", 22: "Wandsbek"}
-ICONS = {"Altona": (171, 999), "Mitte": (417, 999), "Eimsbuettel": (663, 999), "Wandsbek": (909, 999)}
-VERSATZ_MS = 375   # Abstand der Startzeiten, damit die vier Symbole versetzt animieren
-R = 70             # Radius des Rundfensters um ein Symbol
+SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4, "Gewitter": 5,
+              "Nebel": 6, "Mond": 7, "Schneeregen": 8}
+FPS = 60
+MAX_SATZ = 30   # Zeichen: so viel passt bei 52 pt in die 960 px breite Zeile
+SEKUNDEN = 10
+# Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
+WIND_ZAEHLEN = (46, 90)
+FEUCHTE_ZAEHLEN = (88, 120)
+# Start der Icon-Loops je Spalte in Bildern (60 fps): die Loops laufen versetzt, nicht im Gleichtakt
+LOOP_START = {"Altona": 0, "Mitte": 30, "Eimsbuettel": 60, "Wandsbek": 90}
 
-HTML = """<html><body style="margin:0;background:#FCFDFE;position:relative;width:1080px;height:1920px;overflow:hidden">
+
+def temp_breite(txt):
+    """Grobe Breite in Schrift-Einheiten (Ziffer 0.64, Grad 0.45, Minus 0.42)."""
+    return sum(0.45 if c == "°" else 0.42 if c in "-−" else 0.64 for c in txt)
+
+
+def temp_groesse(temps, maxbreite=200, gross=170):
+    """Eine gemeinsame Schriftgroesse fuer alle Gradzahlen: zweistellige und negative werden kleiner."""
+    return min(gross, int(maxbreite / max(temp_breite(t) for t in temps)))
+
+
+NAVY = (0x0B, 0x1A, 0x52)
+WEISS = (0xFF, 0xFF, 0xFF)
+HELL_AB = 165   # Hintergrund heller als das -> dunkelblaue Schrift (positiv), sonst weisse (negativ)
+
+
+def tinten(argb):
+    """Schrift-/Iconfarbe passend zum Verlaufsabschnitt: dunkel auf hell, weiss auf dunkel (ARGB-Ints)."""
+    r, g, b = (argb >> 16) & 255, (argb >> 8) & 255, argb & 255
+    c = NAVY if 0.299 * r + 0.587 * g + 0.114 * b >= HELL_AB else WEISS
+    voll = (0xFF << 24) | (c[0] << 16) | (c[1] << 8) | c[2]
+    halb = (0x99 << 24) | (c[0] << 16) | (c[1] << 8) | c[2]
+    return {"tinte": voll, "tinteHalb": halb}
+
+
+HTML = """<html><body style="margin:0;background:#0D1020;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script>
 // Eigene, schrittweise Uhr: jeder Aufruf von __step() ist genau ein Bild. So laeuft die Animation
-// gleichmaessig (kein Ruckeln durch Bildschirmaufnahme) und jedes Bild wird einzeln abfotografiert.
+// gleichmaessig und jedes Bild wird einzeln abfotografiert.
 window.__t = 0; window.__q = [];
 window.requestAnimationFrame = cb => { __q.push(cb); return __q.length; };
 window.cancelAnimationFrame = () => {};
@@ -29,103 +56,67 @@ performance.now = () => window.__t;
 window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach(cb => cb(window.__t)); };
 </script>
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
+<canvas id="c" width="1080" height="1920" style="width:1080px;height:1920px"></canvas>
 <script>
-const DATA = __DATA__;
-const ICONS = __ICONS__, VERSATZ = __VERSATZ__, R = __R__;
+const D = __DATA__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
-window.ready = false;
-const namen = Object.keys(ICONS);
-const ANZAHL = namen.length;
-const instanzen = [];   // [k] -> Rive-Instanz
-const fenster = [];
-let c0 = null, goZeit = -1;
-const FRAME = 1000 / 60;
-function schritte(ms) { for (let t = 0; t < ms - 1e-6; t += FRAME) __step(FRAME); }
-
-// Vorlauf (nicht im Video): erst laufen lassen, damit das Rive-Logo verschwindet, dann alle anhalten.
-// Die Rundfenster werden zeitlich VOR dem Hauptbild gestartet, jedes um VERSATZ frueher -> versetzte Loops.
-window.vorlauf = () => {
-  schritte(3000);
-  instanzen.forEach(r => r.stop());
-  const T0 = (ANZAHL - 1) * VERSATZ;
-  for (let t = 0; t <= T0 + 1e-6; t += VERSATZ) {
-    // Fenster k startet bei t = (ANZAHL-1-k)*VERSATZ
-    const k = ANZAHL - 1 - Math.round(t / VERSATZ);
-    if (k >= 1) instanzen[k].play('State Machine 1');
-    if (t < T0 - 1e-6) schritte(VERSATZ);
-  }
-};
-window.go = () => {
-  c0.style.visibility = 'visible';
-  instanzen[0].play('State Machine 1');
-  goZeit = 0;
-};
-// Ein Bild weiterschalten; die Rundfenster blenden nach dem Intro kurz ueber die Symbole
-window.tick = ms => {
-  __step(ms);
-  if (goZeit >= 0) {
-    goZeit += ms;
-    const o = Math.min(1, Math.max(0, (goZeit - 1900) / 400));
-    fenster.forEach(f => f.style.opacity = o);
-  }
-};
-function starte(k) {
-  const c = document.createElement('canvas');
-  c.width = 1080; c.height = 1920;
-  c.style.cssText = 'position:absolute;width:1080px;height:1920px;';
-  if (k === 0) {
-    c.style.left = '0px'; c.style.top = '0px';
-    c.style.visibility = 'hidden'; c0 = c;
-    document.body.appendChild(c);
-  } else {
-    // kleines Rundfenster um ein Symbol, in dem die (versetzt laufende) Instanz sichtbar ist
-    const [cx, cy] = ICONS[namen[k]];
-    const f = document.createElement('div');
-    f.style.cssText = `position:absolute;left:${cx - R}px;top:${cy - R}px;width:${2 * R}px;height:${2 * R}px;overflow:hidden;border-radius:50%;opacity:0;`;
-    c.style.left = `${R - cx}px`; c.style.top = `${R - cy}px`;
-    fenster.push(f);
-    f.appendChild(c);
-    document.body.appendChild(f);
-  }
-  const r = new rive.Rive({
-    buffer: bytes.buffer.slice(0), canvas: c,
-    artboard: 'Hamburg_Karte', stateMachines: 'State Machine 1', autoplay: true, autoBind: false,
-    onLoad: () => {
-      r.resizeDrawingSurfaceToCanvas();
-      const vm = r.viewModelByName('HamburgWetter');
-      const inst = vm.instanceByName('Instance') || vm.instance();
-      inst.string('datum').value = DATA.datum;
-      inst.string('wind').value = DATA.wind;
-      inst.string('feuchte').value = DATA.feuchte;
-      inst.string('satz').value = DATA.satz;
-      inst.string('sonnenaufgang').value = DATA.sonnenaufgang;
-      inst.string('sonnenuntergang').value = DATA.sonnenuntergang;
-      for (const [key, v] of Object.entries(DATA.orte)) {
-        const o = inst.viewModel(key);
-        o.number('symbol').value = v.symbol;
-        o.string('temperatur').value = v.temp;
-      }
-      r.bindViewModelInstance(inst);
-      instanzen[k] = r;
-      if (++geladen === ANZAHL) setTimeout(() => { window.ready = true; }, 1000);
+window.ready = false; let inst, r;
+r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementById('c'),
+  artboard: 'Hamburg_Karte', stateMachine: 'State Machine 1', autoplay: true, autoBind: false,
+  onLoad: () => {
+    r.resizeDrawingSurfaceToCanvas();
+    inst = r.viewModelByName('HamburgWetter').instance();
+    inst.string('datum').value = D.datum;
+    inst.string('satz').value = D.satz;
+    inst.string('sonnenaufgang').value = D.auf;
+    inst.string('sonnenuntergang').value = D.unter;
+    inst.string('wind').value = '0';
+    inst.string('feuchte').value = '0 %';
+    inst.number('feuchteFuellung').value = 0;
+    inst.number('tempGroesse').value = D.tempGroesse;
+    for (const [k, v] of Object.entries(D.farben)) inst.color(k).value = v;
+    for (const [k, v] of Object.entries(D.orte)) {
+      const o = inst.viewModel(k);
+      o.number('symbol').value = v.symbol;
+      o.string('temperatur').value = v.temp;
+      o.boolean('laeuft').value = false;
+      o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb;
     }
-  });
-}
-let geladen = 0;
-for (let k = 0; k < ANZAHL; k++) starte(k);
+    r.bindViewModelInstance(inst);
+    window.ready = true;
+  }});
+// Ease-out (stark abbremsend): schneller Start, weiches Ende
+const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
+window.zaehl = f => {
+  for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
+  inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
+  const e = ease(__FZ0__, __FZ1__, f);
+  inst.string('feuchte').value = Math.round(D.feuchte * e) + ' %';
+  inst.number('feuchteFuellung').value = D.feuchte * e;
+};
+// Vorlauf (nicht im Video): kurz laufen lassen, damit das Rive-Logo verschwindet, dann von vorn starten
+window.vorlauf = () => {
+  for (let i = 0; i < 180; i++) __step(1000 / 60);
+  r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0);
+};
+window.bild = (i, ms) => { __step(ms); zaehl(i + 1); };
 </script></body></html>"""
 
 
-def render_rive(zeiten, datum, mp4, satz, hero, wind="", feuchte="", sonnenaufgang="", sonnenuntergang="", sekunden=10, fps=30):
-    import json
+def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben,
+                sekunden=SEKUNDEN, fps=FPS):
+    """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
     from playwright.sync_api import sync_playwright
-    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"]} for h, z in zeiten.items()}
+    if len(satz) > MAX_SATZ or "\n" in satz:
+        raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
+    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"])} for h, z in zeiten.items()}
+    daten = {"datum": datum, "orte": orte, "satz": satz, "wind": int(wind), "feuchte": int(feuchte),
+             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": farben,
+             "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    html = (HTML.replace("__DATA__", json.dumps({"datum": datum, "orte": orte, "satz": satz,
-                                                 "wind": wind, "feuchte": feuchte,
-                                                 "sonnenaufgang": sonnenaufgang, "sonnenuntergang": sonnenuntergang}, ensure_ascii=False))
-            .replace("__ICONS__", json.dumps(ICONS)).replace("__VERSATZ__", str(VERSATZ_MS)).replace("__R__", str(R))
-            .replace("__RIV__", riv))
+    html = (HTML.replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
+            .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
+            .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())
     page_file = tmp / "rive.html"
     page_file.write_text(html, encoding="utf-8")
@@ -145,12 +136,25 @@ def render_rive(zeiten, datum, mp4, satz, hero, wind="", feuchte="", sonnenaufga
         else:
             raise RuntimeError("Rive-Seite wurde nicht fertig geladen")
         pg.evaluate("window.vorlauf()")
-        pg.evaluate("window.go()")
         for i in range(n):
-            pg.evaluate(f"window.tick({1000 / fps})")
+            pg.evaluate(f"window.bild({i}, {1000 / fps})")
             pg.screenshot(path=str(bilder / f"b_{i:04d}.png"))
         pg.screenshot(path=str(mp4.with_suffix(".png")))
         b.close()
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(bilder / "b_%04d.png"),
-                    "-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "14", "-movflags", "+faststart", str(mp4)], check=True)
+                    "-vf", "format=yuv420p", "-r", str(fps), "-c:v", "libx264", "-crf", "14",
+                    "-movflags", "+faststart", str(mp4)], check=True)
     shutil.rmtree(tmp, ignore_errors=True)
+    pruefe_video(mp4, n, fps)
+
+
+def pruefe_video(mp4, n, fps):
+    """Stellt sicher, dass das Video wirklich mit der erwarteten Bildrate und Bildzahl herauskommt."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                          "-show_entries", "stream=r_frame_rate,avg_frame_rate,nb_read_frames,width,height",
+                          "-of", "json", str(mp4)], check=True, capture_output=True, text=True).stdout
+    s = json.loads(out)["streams"][0]
+    num, den = (int(x) for x in s["r_frame_rate"].split("/"))
+    if num / den != fps or int(s["nb_read_frames"]) != n or (s["width"], s["height"]) != (1080, 1920):
+        raise RuntimeError(f"Video hat nicht das erwartete Format: {s}")
+    print(f"Video geprueft: {s['width']}x{s['height']}, {num / den:g} fps, {s['nb_read_frames']} Bilder")
