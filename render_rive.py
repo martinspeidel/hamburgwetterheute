@@ -96,7 +96,8 @@ def render_rive(daten, datum, mp4, satz, hero, wind="", feuchte="", sekunden=10)
         pg.wait_for_function("window.ready === true", timeout=30000)
         # Ladezeit merken: alles davor (schwarzes Rive-Logo) wird abgeschnitten
         offset = time.time() - t0 + 2.5
-        pg.wait_for_timeout(int(sekunden * 1000))
+        # Puffer: der Anfang (Ladezeit, Logo) wird abgeschnitten, danach sollen noch volle `sekunden` uebrig sein
+        pg.wait_for_timeout(int((sekunden + 5) * 1000))
         pg.screenshot(path=str(mp4.with_suffix(".png")))
         ctx.close()   # schliesst das Video
         b.close()
@@ -118,6 +119,6 @@ def render_rive(daten, datum, mp4, satz, hero, wind="", feuchte="", sekunden=10)
                 break
     else:
         raise RuntimeError("Rive-Seite wurde im Video nie sichtbar")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(webm), "-ss", f"{offset:.2f}", "-t", "7",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(webm), "-ss", f"{offset:.2f}", "-t", str(sekunden),
                     "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-movflags", "+faststart", str(mp4)], check=True)
     shutil.rmtree(tmp, ignore_errors=True)
