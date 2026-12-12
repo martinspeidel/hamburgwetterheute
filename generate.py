@@ -94,7 +94,7 @@ HAMBURG_LAT, HAMBURG_LON = 53.551, 9.994
 
 
 def hole_zeiten(heute):
-    """Temperatur und Symbol von Hamburg um 6, 12, 18 und 22 Uhr (stuendliche DWD-Werte)."""
+    """Temperatur und Symbol von Hamburg um 6, 12, 18 und 23 Uhr (stuendliche DWD-Werte)."""
     from datetime import timedelta
     morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
     url = (f"https://api.brightsky.dev/weather?lat={HAMBURG_LAT}&lon={HAMBURG_LON}&date={heute}"
@@ -103,13 +103,13 @@ def hole_zeiten(heute):
     with urllib.request.urlopen(req, timeout=30) as r:
         w = json.load(r)["weather"]
     stunden = {int(h["timestamp"][11:13]): h for h in w if h["timestamp"].startswith(heute)}
-    # Der vierte Platz (intern weiter 22, wie die Rive-Eigenschaft farbe22) zeigt 24 Uhr = 0 Uhr des Folgetags.
-    stunden[22] = next((h for h in w if h["timestamp"].startswith(f"{morgen}T00")), None)
+    # Der vierte Platz (intern weiter 22, wie die Rive-Eigenschaft farbe22) zeigt 23 Uhr.
+    stunden[22] = stunden.get(23)
     zeiten = {}
     for std in ZEITEN:
         h = stunden.get(std)
         if not h or h.get("temperature") is None or not h.get("icon"):
-            raise RuntimeError(f"Wert fuer {24 if std == 22 else std} Uhr fehlt")
+            raise RuntimeError(f"Wert fuer {23 if std == 22 else std} Uhr fehlt")
         if not (-30 <= h["temperature"] <= 42):
             raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
         zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"]}
