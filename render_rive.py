@@ -48,6 +48,20 @@ def wind_punkte(wind):
     return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 7)}
 
 
+# Sichtbarer Rand je Symbol (links, rechts) ab der x-Position des Icons; damit stehen die aeusseren
+# Icons buendig mit "Wind" (x=88) bzw. dem rechten Rand (x=992), so wie die Uhrzeit und Temperatur darunter.
+ICON_RAND = {"Sonne": (31, 109), "Sonne_Wolke": (24, 115), "Wolke": (20, 116), "Regen": (22, 114), "Schnee": (22, 114),
+             "Gewitter": (22, 114), "Nebel": (22, 118), "Mond": (36, 113), "Schneeregen": (22, 114)}
+SPALTE_RAND = 452   # linker/rechter Rand in Koordinaten der Gruppe "Inhalt" (Mitte = 540)
+
+
+def icon_x(zeiten):
+    links = ICON_RAND.get(zeiten[6]["symbol"])
+    rechts = ICON_RAND.get(zeiten[22]["symbol"])
+    return {"iconLinks": -SPALTE_RAND - links[0] if links else -430,
+            "iconRechts": SPALTE_RAND - rechts[1] if rechts else 290}
+
+
 def tinten(argb, dunkel=False, zahl_weiss=False):
     """Icons, Uhrzeiten, Titel weiss (auf hellem Verlauf dunkelblau); Gradzahlen dunkelblau (ARGB-Ints)."""
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
@@ -55,7 +69,7 @@ def tinten(argb, dunkel=False, zahl_weiss=False):
     return {"tinte": weiss, "tinteHalb": (0x99000000 | (navy & 0xFFFFFF)) if dunkel else 0x99FFFFFF, "tinteZahl": 0xFFFFFFFF if zahl_weiss else navy}
 
 
-HTML = """<html><body style="margin:0;background:#0B1A52;position:relative;width:1080px;height:1920px;overflow:hidden">
+HTML = """<html><body style="margin:0;background:__HG__;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script>
 // Eigene, schrittweise Uhr: jeder Aufruf von __step() ist genau ein Bild. So laeuft die Animation
 // gleichmaessig und jedes Bild wird einzeln abfotografiert.
@@ -86,6 +100,8 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     inst.string('feuchte').value = '0 %';
     inst.number('feuchteFuellung').value = 0;
     inst.number('tempGroesse').value = D.tempGroesse;
+    inst.number('iconLinks').value = D.iconLinks;
+    inst.number('iconRechts').value = D.iconRechts;
     for (const [k, v] of Object.entries(D.farben)) inst.color(k).value = v;
     for (const [k, v] of Object.entries(D.orte)) {
       const o = inst.viewModel(k);
@@ -116,7 +132,7 @@ window.bild = (i, ms) => { __step(ms); zaehl(i + 1); effekt(i); };
 </script></body></html>"""
 
 
-def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(),
+def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(), hintergrund=(0x0B1A52, 0x0B1A52),
                 sekunden=SEKUNDEN, fps=FPS):
     """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
     from playwright.sync_api import sync_playwright
@@ -124,12 +140,13 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
     orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
     daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
-             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**farben, **wind_punkte(wind)},
-             "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
+             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind)},
+             "start": LOOP_START, **icon_x(zeiten), "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    html = (HTML.replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
+    hg = "linear-gradient(#%06X,#%06X)" % hintergrund
+    html = (HTML.replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
             .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())

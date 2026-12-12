@@ -317,16 +317,17 @@ TRUEB = {"Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"}
 TRUEB_FARBEN = {12: 0xFFF4F6FA, 18: 0xFFE2EAF9}
 
 
-# Verlauf je Tageswetter: (oben, unten, Schrift dunkel?). Die vier Stuetzfarben liegen gleichmaessig dazwischen.
+# Verlauf je Tageswetter: (oben, unten, Schrift dunkel?). Er fuellt den ganzen Hintergrund; Schrift und Icons
+# ausserhalb der unteren Kacheln sind je nach Verlauf komplett dunkelblau oder komplett weiss.
 THEMEN = {
     "gemischt": (0x1F3A8C, 0xE6EEFB, False),
     "Sonne": (0xFADF94, 0xFFF9E6, True),
-    "Sonne_Wolke": (0x6F8FD0, 0xFBEFC2, False),
+    "Sonne_Wolke": (0x3F5CA8, 0xCFDCF8, False),
     "Wolke": (0x5B6B85, 0xDDE3EC, False),
     "Regen": (0x4A5563, 0xD3D9E0, False),
     "Schneeregen": (0x4A5563, 0xD3D9E0, False),
     "Schnee": (0x8D99A8, 0xD9E1EC, True),
-    "Nebel": (0x8E9AA3, 0xEEEEE8, True),
+    "Nebel": (0x74818B, 0xBFC5C6, False),
     "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
     "Sturm": (0x1F4E5A, 0xA9C9CC, False),
     "Frost": (0x7FB2D9, 0xF0FAFF, True),
@@ -420,7 +421,7 @@ def main():
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(th == "Gewitter"),
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     effekte_namen=[n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
                                                                    ("sturm", th == "Sturm")) if an])
     else:
