@@ -36,6 +36,16 @@ WEISS = (0xFF, 0xFF, 0xFF)
 HELL_AB = 165   # Hintergrund heller als das -> dunkelblaue Schrift (positiv), sonst weisse (negativ)
 
 
+WIND_STUFEN = (6, 12, 20, 29, 39)   # km/h: ab hier 2 ... 6 volle Punkte (etwa Beaufort-Stufen)
+
+
+def wind_punkte(wind):
+    """Sechs Punkte: so viele voll dunkelblau wie die Windstaerke, der Rest blass."""
+    voll = 1 + sum(wind >= s for s in WIND_STUFEN)
+    navy = (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
+    return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 7)}
+
+
 def tinten(argb, dunkel=False, zahl_weiss=False):
     """Icons, Uhrzeiten, Titel weiss (auf hellem Verlauf dunkelblau); Gradzahlen dunkelblau (ARGB-Ints)."""
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
@@ -109,7 +119,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
     orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
     daten = {"datum": datum, "orte": orte, "satz": satz, "wind": int(wind), "feuchte": int(feuchte),
-             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": farben,
+             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**farben, **wind_punkte(wind)},
              "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
     html = (HTML.replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)

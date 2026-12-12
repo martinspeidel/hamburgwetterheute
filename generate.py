@@ -103,11 +103,13 @@ def hole_zeiten(heute):
     with urllib.request.urlopen(req, timeout=30) as r:
         w = json.load(r)["weather"]
     stunden = {int(h["timestamp"][11:13]): h for h in w if h["timestamp"].startswith(heute)}
+    # Der vierte Platz (intern weiter 22, wie die Rive-Eigenschaft farbe22) zeigt 24 Uhr = 0 Uhr des Folgetags.
+    stunden[22] = next((h for h in w if h["timestamp"].startswith(f"{morgen}T00")), None)
     zeiten = {}
     for std in ZEITEN:
         h = stunden.get(std)
         if not h or h.get("temperature") is None or not h.get("icon"):
-            raise RuntimeError(f"Wert fuer {std} Uhr fehlt")
+            raise RuntimeError(f"Wert fuer {24 if std == 22 else std} Uhr fehlt")
         if not (-30 <= h["temperature"] <= 42):
             raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
         zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"]}
@@ -361,7 +363,7 @@ def main():
         heute = jetzt.date().isoformat()
         if a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
-                      18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Wolke", "temp": "3°"}}
+                      18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Mond", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
         sym = (a.thema or "Regen") if a.demo else haupt_symbol(daten)
