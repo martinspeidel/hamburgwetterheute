@@ -28,7 +28,7 @@ def temp_breite(txt):
     return sum(0.45 if c == "°" else 0.42 if c in "-−" else 0.64 for c in txt)
 
 
-def temp_groesse(temps, maxbreite=200, gross=170):
+def temp_groesse(temps, maxbreite=176, gross=160):
     """Eine gemeinsame Schriftgroesse fuer alle Gradzahlen: zweistellige und negative werden kleiner."""
     return min(gross, int(maxbreite / max(temp_breite(t) for t in temps)))
 
@@ -48,18 +48,8 @@ def wind_punkte(wind):
     return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 7)}
 
 
-# Sichtbarer Rand je Symbol (links, rechts) ab der x-Position des Icons; damit stehen die aeusseren
-# Icons buendig mit "Wind" (x=88) bzw. dem rechten Rand (x=992), so wie die Uhrzeit und Temperatur darunter.
-ICON_RAND = {"Sonne": (31, 109), "Sonne_Wolke": (24, 115), "Wolke": (20, 116), "Regen": (22, 114), "Schnee": (22, 114),
-             "Gewitter": (22, 114), "Nebel": (22, 118), "Mond": (36, 113), "Schneeregen": (22, 114)}
-SPALTE_RAND = 452   # linker/rechter Rand in Koordinaten der Gruppe "Inhalt" (Mitte = 540)
-
-
-def icon_x(zeiten):
-    links = ICON_RAND.get(zeiten[6]["symbol"])
-    rechts = ICON_RAND.get(zeiten[22]["symbol"])
-    return {"iconLinks": -SPALTE_RAND - links[0] if links else -430,
-            "iconRechts": SPALTE_RAND - rechts[1] if rechts else 290}
+# Vier gleich breite Spalten: Icon, Uhrzeit und Gradzahl stehen mittig uebereinander.
+ICON_X = {"iconLinks": -430, "iconRechts": 290}
 
 
 def tinten(argb, dunkel=False, zahl_weiss=False):
@@ -141,7 +131,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
     daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind)},
-             "start": LOOP_START, **icon_x(zeiten), "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
+             "start": LOOP_START, **ICON_X, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
