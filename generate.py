@@ -326,7 +326,7 @@ THEMEN = {
     "Wolke": (0x5B6B85, 0xDDE3EC, False),
     "Regen": (0x4A5563, 0xD3D9E0, False),
     "Schneeregen": (0x4A5563, 0xD3D9E0, False),
-    "Schnee": (0x9AA5B1, 0xFFFFFF, True),
+    "Schnee": (0x8D99A8, 0xD9E1EC, True),
     "Nebel": (0x8E9AA3, 0xEEEEE8, True),
     "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
     "Sturm": (0x1F4E5A, 0xA9C9CC, False),
@@ -414,14 +414,16 @@ def main():
                       18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Mond", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
-        sym = (a.thema or "Regen") if a.demo else haupt_symbol(daten)
+        sym = (a.thema if a.thema in SAETZE else "Wolke" if a.thema else "Regen") if a.demo else haupt_symbol(daten)
         satz = SAETZE.get(sym, "Das Wetter\nheute")
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(th == "Gewitter"))
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(th == "Gewitter"),
+                    effekte_namen=[n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
+                                                                   ("sturm", th == "Sturm")) if an])
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

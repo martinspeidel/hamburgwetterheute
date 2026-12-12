@@ -6,6 +6,8 @@ wie die Rive-Animation."""
 import base64, json, shutil, subprocess, tempfile
 from pathlib import Path
 
+import effekte
+
 ROOT = Path(__file__).parent
 # Tageszeit -> Name des Datenfelds in Rive (Namen stammen aus dem alten Layout, die Anbindung blieb)
 ZEIT_KEY = {6: "Altona", 12: "Mitte", 18: "Eimsbuettel", 22: "Wandsbek"}
@@ -65,6 +67,7 @@ window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach
 </script>
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
 <canvas id="c" width="1080" height="1920" style="width:1080px;height:1920px"></canvas>
+<canvas id="s" width="1080" height="1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"></canvas>
 <script>
 const D = __DATA__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
@@ -96,6 +99,7 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
   }});
 // Ease-out (stark abbremsend): schneller Start, weiches Ende
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
+__EFFEKTE__
 window.zaehl = f => {
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
@@ -106,13 +110,13 @@ window.zaehl = f => {
 // Vorlauf (nicht im Video): kurz laufen lassen, damit das Rive-Logo verschwindet, dann von vorn starten
 window.vorlauf = () => {
   for (let i = 0; i < 180; i++) __step(1000 / 60);
-  r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0);
+  r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0); effekt(0);
 };
-window.bild = (i, ms) => { __step(ms); zaehl(i + 1); };
+window.bild = (i, ms) => { __step(ms); zaehl(i + 1); effekt(i); };
 </script></body></html>"""
 
 
-def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="",
+def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(),
                 sekunden=SEKUNDEN, fps=FPS):
     """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
     from playwright.sync_api import sync_playwright
@@ -122,8 +126,10 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**farben, **wind_punkte(wind)},
              "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
+    daten.update(effekte.daten(effekte_namen))
+    daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    html = (HTML.replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
+    html = (HTML.replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
             .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())
