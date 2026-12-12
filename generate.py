@@ -53,6 +53,18 @@ def waehle_symbol(icons):
     return max(zaehler, key=lambda s: (zaehler[s], SCHWERE.index(s)))
 
 
+def luftfeuchte(h):
+    """Relative Feuchte; die Vorhersagewerte (MOSMIX) haben keine, dann aus Temperatur und Taupunkt (Magnus)."""
+    import math
+    rf = h.get("relative_humidity")
+    if rf is not None:
+        return rf
+    t, td = h.get("temperature"), h.get("dew_point")
+    if t is None or td is None:
+        return None
+    return max(0.0, min(100.0, 100 * math.exp(17.625 * td / (243.04 + td)) / math.exp(17.625 * t / (243.04 + t))))
+
+
 def hole_ort(lat, lon, heute):
     from datetime import timedelta
     morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
@@ -69,7 +81,7 @@ def hole_ort(lat, lon, heute):
         raise RuntimeError("Keine Symbole fuer den Tag")
     sym_tag = waehle_symbol([h["icon"] for h in tag_h])
     winde = [h["wind_speed"] for h in tag_h if h.get("wind_speed") is not None]     # km/h
-    feuchten = [h["relative_humidity"] for h in tag_h if h.get("relative_humidity") is not None]
+    feuchten = [f for f in (luftfeuchte(h) for h in tag_h) if f is not None]
     if not winde or not feuchten:
         raise RuntimeError("Keine Wind- oder Feuchtewerte fuer den Tag")
     return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), sym_tag,
@@ -271,8 +283,30 @@ TRUEB = {"Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"}
 TRUEB_FARBEN = {12: 0xFFF4F6FA, 18: 0xFFE2EAF9}
 
 
-def verlauf_farben(zeiten):
-    return {f"farbe{h}": FARBEN[h] for h in zeiten}
+# Verlauf je Tageswetter: (oben, unten, Schrift dunkel?). Die vier Stuetzfarben liegen gleichmaessig dazwischen.
+THEMEN = {
+    "gemischt": (0x1F3A8C, 0xE6EEFB, False),
+    "Sonne": (0xFADF94, 0xFFF9E6, True),
+    "Sonne_Wolke": (0x6F8FD0, 0xFBEFC2, False),
+    "Wolke": (0x5B6B85, 0xDDE3EC, False),
+    "Regen": (0x4A5563, 0xD3D9E0, False),
+    "Schneeregen": (0x4A5563, 0xD3D9E0, False),
+    "Schnee": (0x9AA5B1, 0xFFFFFF, True),
+    "Nebel": (0x8E9AA3, 0xEEEEE8, True),
+    "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
+}
+
+
+def thema(sym):
+    return THEMEN.get(sym, THEMEN["gemischt"])
+
+
+def verlauf_farben(zeiten, sym="gemischt"):
+    oben, unten, _ = thema(sym)
+    stufe = {22: 0.0, 18: 1 / 3, 12: 2 / 3, 6: 1.0}    # 22 Uhr oben ... 6 Uhr unten
+    def mische(t):
+        return 0xFF000000 | sum(round(((oben >> sh) & 255) * (1 - t) + ((unten >> sh) & 255) * t) << sh for sh in (16, 8, 0))
+    return {f"farbe{h}": mische(stufe[h]) for h in zeiten}
 
 
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
@@ -308,6 +342,7 @@ def baue_caption(daten, jetzt):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--thema", help="nur mit --demo: Symbolname des Tageswetters")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -329,13 +364,13 @@ def main():
                       18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Wolke", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
-        sym = "Regen" if a.demo else haupt_symbol(daten)
+        sym = (a.thema or "Regen") if a.demo else haupt_symbol(daten)
         satz = SAETZE.get(sym, "Das Wetter\nheute")
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten))
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, sym), dunkel=thema(sym)[2], zahl_weiss=(sym == "Gewitter"))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

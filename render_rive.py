@@ -15,10 +15,10 @@ FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 52 pt in die 960 px breite Zeile
 SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (46, 90)
-FEUCHTE_ZAEHLEN = (88, 120)
+WIND_ZAEHLEN = (64, 126)
+FEUCHTE_ZAEHLEN = (123, 168)
 # Start der Icon-Loops je Spalte in Bildern (60 fps): die Loops laufen versetzt, nicht im Gleichtakt
-LOOP_START = {"Altona": 0, "Mitte": 30, "Eimsbuettel": 60, "Wandsbek": 90}
+LOOP_START = {"Altona": 42, "Mitte": 66, "Eimsbuettel": 90, "Wandsbek": 114}
 
 
 def temp_breite(txt):
@@ -36,10 +36,11 @@ WEISS = (0xFF, 0xFF, 0xFF)
 HELL_AB = 165   # Hintergrund heller als das -> dunkelblaue Schrift (positiv), sonst weisse (negativ)
 
 
-def tinten(argb):
-    """Icons, Uhrzeiten, Titel weiss; Gradzahlen dunkelblau (ARGB-Ints)."""
-    weiss = 0xFFFFFFFF
-    return {"tinte": weiss, "tinteHalb": 0x99FFFFFF, "tinteZahl": 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]}
+def tinten(argb, dunkel=False, zahl_weiss=False):
+    """Icons, Uhrzeiten, Titel weiss (auf hellem Verlauf dunkelblau); Gradzahlen dunkelblau (ARGB-Ints)."""
+    navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
+    weiss = navy if dunkel else 0xFFFFFFFF
+    return {"tinte": weiss, "tinteHalb": (0x99000000 | (navy & 0xFFFFFF)) if dunkel else 0x99FFFFFF, "tinteZahl": 0xFFFFFFFF if zahl_weiss else navy}
 
 
 HTML = """<html><body style="margin:0;background:#0B1A52;position:relative;width:1080px;height:1920px;overflow:hidden">
@@ -100,13 +101,13 @@ window.bild = (i, ms) => { __step(ms); zaehl(i + 1); };
 </script></body></html>"""
 
 
-def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben,
+def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False,
                 sekunden=SEKUNDEN, fps=FPS):
     """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
-    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"])} for h, z in zeiten.items()}
+    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
     daten = {"datum": datum, "orte": orte, "satz": satz, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": farben,
              "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
