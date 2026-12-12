@@ -357,7 +357,7 @@ def main():
     if rive:
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
-        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()[:2]}, {jetzt.day:02d}.{jetzt.month:02d}."
+        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()}, {jetzt.day}. {MONATE[jetzt.month-1].capitalize()}"
         heute = jetzt.date().isoformat()
         if a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
