@@ -336,10 +336,10 @@ THEMEN = {
 
 
 def waehle_thema(sym, tmin, tmax, wind):
-    """Besondere Tage gehen vor dem Wetter-Symbol: Sturm (5 oder 6 Windpunkte), dann Frost, dann Hitze."""
+    """Besondere Tage gehen vor dem Wetter-Symbol: Sturm (5 oder 6 Windpunkte), dann Frost (nur bei Sonne oder leicht bewoelkt), dann Hitze."""
     if wind >= 29:
         return "Sturm"
-    if tmin < 0:
+    if tmin < 0 and sym in ("Sonne", "Sonne_Wolke"):    # sonst passt der Eis-Verlauf nicht zum Satz
         return "Frost"
     if tmax >= 25:
         return "Hitze"
