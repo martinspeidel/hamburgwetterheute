@@ -329,7 +329,21 @@ THEMEN = {
     "Schnee": (0x9AA5B1, 0xFFFFFF, True),
     "Nebel": (0x8E9AA3, 0xEEEEE8, True),
     "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
+    "Sturm": (0x1F4E5A, 0xA9C9CC, False),
+    "Frost": (0x7FB2D9, 0xF0FAFF, True),
+    "Hitze": (0xE4572E, 0xFFD8A8, False),
 }
+
+
+def waehle_thema(sym, tmin, tmax, wind):
+    """Besondere Tage gehen vor dem Wetter-Symbol: Sturm (5 oder 6 Windpunkte), dann Frost, dann Hitze."""
+    if wind >= 29:
+        return "Sturm"
+    if tmin < 0:
+        return "Frost"
+    if tmax >= 25:
+        return "Hitze"
+    return sym
 
 
 def thema(sym):
@@ -404,9 +418,10 @@ def main():
         satz = SAETZE.get(sym, "Das Wetter\nheute")
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
+        th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, sym), dunkel=thema(sym)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(sym == "Gewitter"))
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(th == "Gewitter"))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
