@@ -140,6 +140,39 @@ def sonnenzeiten(datum, lat=HAMBURG_LAT, lon=HAMBURG_LON):
     return hhmm(utc_auf), hhmm(utc_unter)
 
 
+def ostersonntag(jahr):
+    """Gregorianischer Ostersonntag (Algorithmus nach Meeus/Jones/Butcher)."""
+    from datetime import date
+    a, b, c = jahr % 19, jahr // 100, jahr % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    monat, tag = divmod(h + l - 7 * m + 114, 31)
+    return date(jahr, monat, tag + 1)
+
+
+def feiertag(tag):
+    """Name des gesetzlichen Feiertags in Hamburg an diesem Datum, sonst ''."""
+    from datetime import date, timedelta
+    ostern, j = ostersonntag(tag.year), tag.year
+    namen = {
+        date(j, 1, 1): "Neujahr",
+        ostern - timedelta(days=2): "Karfreitag",
+        ostern + timedelta(days=1): "Ostermontag",
+        date(j, 5, 1): "Tag der Arbeit",
+        ostern + timedelta(days=39): "Christi Himmelfahrt",
+        ostern + timedelta(days=50): "Pfingstmontag",
+        date(j, 10, 3): "Tag der Deutschen Einheit",
+        date(j, 10, 31): "Reformationstag",
+        date(j, 12, 25): "1. Weihnachtstag",
+        date(j, 12, 26): "2. Weihnachtstag",
+    }
+    return namen.get(tag, "")
+
+
 def hole_daten(nur_hamburg=False):
     heute = datetime.now(TZ).date().isoformat()
     ergebnis = []
@@ -345,6 +378,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--thema", help="nur mit --demo: Symbolname des Tageswetters")
+    ap.add_argument("--feiertag", help="nur mit --demo: Text der zweiten Datumszeile")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -372,7 +406,7 @@ def main():
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, sym), dunkel=thema(sym)[2], zahl_weiss=(sym == "Gewitter"))
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, sym), dunkel=thema(sym)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=(sym == "Gewitter"))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

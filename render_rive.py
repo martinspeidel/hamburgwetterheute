@@ -76,6 +76,7 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     inst = r.viewModelByName('HamburgWetter').instance();
     inst.string('datum').value = D.datum;
     inst.string('satz').value = D.satz;
+    inst.string('feiertag').value = D.feiertag;
     inst.string('sonnenaufgang').value = D.auf;
     inst.string('sonnenuntergang').value = D.unter;
     inst.string('wind').value = '0';
@@ -111,14 +112,14 @@ window.bild = (i, ms) => { __step(ms); zaehl(i + 1); };
 </script></body></html>"""
 
 
-def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False,
+def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="",
                 sekunden=SEKUNDEN, fps=FPS):
     """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
     orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
-    daten = {"datum": datum, "orte": orte, "satz": satz, "wind": int(wind), "feuchte": int(feuchte),
+    daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**farben, **wind_punkte(wind)},
              "start": LOOP_START, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
