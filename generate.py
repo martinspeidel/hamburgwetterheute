@@ -53,16 +53,14 @@ def waehle_symbol(icons):
     return max(zaehler, key=lambda s: (zaehler[s], SCHWERE.index(s)))
 
 
-def luftfeuchte(h):
-    """Relative Feuchte; die Vorhersagewerte (MOSMIX) haben keine, dann aus Temperatur und Taupunkt (Magnus)."""
-    import math
-    rf = h.get("relative_humidity")
-    if rf is not None:
-        return rf
-    t, td = h.get("temperature"), h.get("dew_point")
-    if t is None or td is None:
-        return None
-    return max(0.0, min(100.0, 100 * math.exp(17.625 * td / (243.04 + td)) / math.exp(17.625 * t / (243.04 + t))))
+def niederschlag(h):
+    """Niederschlagswahrscheinlichkeit der Stunde in % (Regen, Schnee und Schneeregen).
+    Schon gemessene Stunden haben keine Vorhersage mehr: dann 100, wenn etwas gefallen ist, sonst 0."""
+    p = h.get("precipitation_probability")
+    if p is not None:
+        return p
+    mm = h.get("precipitation")
+    return None if mm is None else (100 if mm > 0 else 0)
 
 
 def hole_ort(lat, lon, heute):
@@ -81,11 +79,12 @@ def hole_ort(lat, lon, heute):
         raise RuntimeError("Keine Symbole fuer den Tag")
     sym_tag = waehle_symbol([h["icon"] for h in tag_h])
     winde = [h["wind_speed"] for h in tag_h if h.get("wind_speed") is not None]     # km/h
-    feuchten = [f for f in (luftfeuchte(h) for h in tag_h) if f is not None]
+    # intern heisst der Wert weiter "feuchte" wie die Rive-Eigenschaft; gezeigt wird das Niederschlagsrisiko
+    feuchten = [p for p in (niederschlag(h) for h in tag_h) if p is not None]
     if not winde or not feuchten:
-        raise RuntimeError("Keine Wind- oder Feuchtewerte fuer den Tag")
+        raise RuntimeError("Keine Wind- oder Niederschlagswerte fuer den Tag")
     return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), sym_tag,
-            sum(winde) / len(winde), sum(feuchten) / len(feuchten))
+            sum(winde) / len(winde), max(feuchten))
 
 
 SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
@@ -202,7 +201,7 @@ def pruefe(daten):
         if not (0 <= d["wind"] <= 150):
             raise RuntimeError(f"Unplausible Windgeschwindigkeit bei {d['name']}: {d['wind']}")
         if not (0 <= d["feuchte"] <= 100):
-            raise RuntimeError(f"Unplausible Luftfeuchte bei {d['name']}: {d['feuchte']}")
+            raise RuntimeError(f"Unplausibles Niederschlagsrisiko bei {d['name']}: {d['feuchte']}")
     # Gegenprobe: alle Orte duerfen nicht stark auseinanderliegen (Hamburg ist klein)
     if max(d["tmax"] for d in daten) - min(d["tmax"] for d in daten) > 8:
         raise RuntimeError("Hoechstwerte der Orte liegen unplausibel weit auseinander")
