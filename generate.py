@@ -31,6 +31,9 @@ MONATE = ["JANUAR", "FEBRUAR", "MÄRZ", "APRIL", "MAI", "JUNI", "JULI", "AUGUST"
           "SEPTEMBER", "OKTOBER", "NOVEMBER", "DEZEMBER"]
 
 
+MONATE_KURZ = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."]
+
+
 # Bright Sky liefert die offenen DWD-Daten (MOSMIX-Vorhersage) als einfache JSON-Schnittstelle.
 # Wichtigkeit der Symbole: das schlimmste Wetter zwischen 6 und 20 Uhr gewinnt.
 RANG = ["clear-day", "clear-night", "partly-cloudy-day", "partly-cloudy-night", "cloudy",
@@ -88,12 +91,12 @@ def hole_ort(lat, lon, heute):
 
 
 SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
-ZEITEN = (6, 12, 18, 22)
+ZEITEN = (6, 12, 16, 20, 23)
 HAMBURG_LAT, HAMBURG_LON = 53.551, 9.994
 
 
 def hole_zeiten(heute):
-    """Temperatur und Symbol von Hamburg um 6, 12, 18 und 23 Uhr (stuendliche DWD-Werte)."""
+    """Temperatur und Symbol von Hamburg um 6, 12, 16, 20 und 23 Uhr (stuendliche DWD-Werte)."""
     from datetime import timedelta
     morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
     url = (f"https://api.brightsky.dev/weather?lat={HAMBURG_LAT}&lon={HAMBURG_LON}&date={heute}"
@@ -102,13 +105,11 @@ def hole_zeiten(heute):
     with urllib.request.urlopen(req, timeout=30) as r:
         w = json.load(r)["weather"]
     stunden = {int(h["timestamp"][11:13]): h for h in w if h["timestamp"].startswith(heute)}
-    # Der vierte Platz (intern weiter 22, wie die Rive-Eigenschaft farbe22) zeigt 23 Uhr.
-    stunden[22] = stunden.get(23)
     zeiten = {}
     for std in ZEITEN:
         h = stunden.get(std)
         if not h or h.get("temperature") is None or not h.get("icon"):
-            raise RuntimeError(f"Wert fuer {23 if std == 22 else std} Uhr fehlt")
+            raise RuntimeError(f"Wert fuer {std} Uhr fehlt")
         if not (-30 <= h["temperature"] <= 42):
             raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
         zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"]}
@@ -164,7 +165,7 @@ def feiertag(tag):
         date(j, 5, 1): "Tag der Arbeit",
         ostern + timedelta(days=39): "Christi Himmelfahrt",
         ostern + timedelta(days=50): "Pfingstmontag",
-        date(j, 10, 3): "Tag der Deutschen Einheit",
+        date(j, 10, 3): "Tag der Einheit",
         date(j, 10, 31): "Reformationstag",
         date(j, 12, 25): "1. Weihnachtstag",
         date(j, 12, 26): "2. Weihnachtstag",
@@ -326,11 +327,11 @@ THEMEN = {
     "Wolke": (0x4A5870, 0xBCC5D3, False),
     "Regen": (0x3E4856, 0xB7BFCA, False),
     "Schneeregen": (0x3E4856, 0xB7BFCA, False),
-    "Schnee": (0x8D99A8, 0xD9E1EC, True),
+    "Schnee": (0x52617A, 0xAAB8CC, False),
     "Nebel": (0x74818B, 0xBFC5C6, False),
     "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
     "Sturm": (0x1F4E5A, 0xA9C9CC, False),
-    "Frost": (0x7FB2D9, 0xF0FAFF, True),
+    "Frost": (0x2A6A9E, 0xA6CBE6, False),
     "Hitze": (0xE4572E, 0xFFD8A8, False),
 }
 
@@ -355,7 +356,7 @@ def verlauf_farben(zeiten, sym="gemischt"):
     stufe = {22: 0.0, 18: 1 / 3, 12: 2 / 3, 6: 1.0}    # 22 Uhr oben ... 6 Uhr unten
     def mische(t):
         return 0xFF000000 | sum(round(((oben >> sh) & 255) * (1 - t) + ((unten >> sh) & 255) * t) << sh for sh in (16, 8, 0))
-    return {f"farbe{h}": mische(stufe[h]) for h in zeiten}
+    return {f"farbe{h}": mische(t) for h, t in stufe.items()}
 
 
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
@@ -407,11 +408,12 @@ def main():
     if rive:
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
-        datum = f"{WOCHENTAGE[jetzt.weekday()].capitalize()}, {jetzt.day}. {MONATE[jetzt.month-1].capitalize()}"
+        datum = f"Hamburg, {jetzt.day}. {MONATE_KURZ[jetzt.month-1]} {jetzt.year}"
         heute = jetzt.date().isoformat()
         if a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
-                      18: {"symbol": "Regen", "temp": "10°"}, 22: {"symbol": "Mond", "temp": "3°"}}
+                      16: {"symbol": "Regen", "temp": "10°"}, 20: {"symbol": "Wolke", "temp": "6°"},
+                      23: {"symbol": "Mond", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
         sym = (a.thema if a.thema in SAETZE else "Wolke" if a.thema else "Regen") if a.demo else haupt_symbol(daten)
@@ -422,6 +424,7 @@ def main():
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
+                    tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
                     effekte_namen=[n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
                                                                    ("sturm", th == "Sturm")) if an])
     else:

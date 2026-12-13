@@ -10,27 +10,25 @@ import effekte
 
 ROOT = Path(__file__).parent
 # Tageszeit -> Name des Datenfelds in Rive (Namen stammen aus dem alten Layout, die Anbindung blieb)
-ZEIT_KEY = {6: "Altona", 12: "Mitte", 18: "Eimsbuettel", 22: "Wandsbek"}
+ZEIT_KEY = {6: "Altona", 12: "Mitte", 16: "Eimsbuettel", 20: "Bergedorf", 23: "Wandsbek"}
+TAG_KEY = "Nord"   # grosses Icon oben (Tageswetter)
 SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4, "Gewitter": 5,
               "Nebel": 6, "Mond": 7, "Schneeregen": 8}
 FPS = 60
-MAX_SATZ = 30   # Zeichen: so viel passt bei 52 pt in die 960 px breite Zeile
+MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (64, 126)
-FEUCHTE_ZAEHLEN = (123, 168)
+WIND_ZAEHLEN = (84, 122)
+FEUCHTE_ZAEHLEN = (62, 104)
 # Start der Icon-Loops je Spalte in Bildern (60 fps): die Loops laufen versetzt, nicht im Gleichtakt
-LOOP_START = {"Altona": 42, "Mitte": 66, "Eimsbuettel": 90, "Wandsbek": 114}
+LOOP_START = {"Nord": 52, "Altona": 64, "Mitte": 75, "Eimsbuettel": 86, "Bergedorf": 97, "Wandsbek": 108}
 
 
-def temp_breite(txt):
-    """Grobe Breite in Schrift-Einheiten (Ziffer 0.64, Grad 0.45, Minus 0.42)."""
-    return sum(0.45 if c == "°" else 0.42 if c in "-−" else 0.64 for c in txt)
-
-
-def temp_groesse(temps, maxbreite=176, gross=160):
-    """Eine gemeinsame Schriftgroesse fuer alle Gradzahlen: zweistellige und negative werden kleiner."""
-    return min(gross, int(maxbreite / max(temp_breite(t) for t in temps)))
+TEMP_GROESSE = 52   # Gradzahlen in der Liste
+TAG_GROESSE = 124   # grosse Tagestemperatur
+# Linke Tintenkante jedes Icons in seinem 140er-Feld (fuer das grosse Icon: buendig bei x = 88)
+ICON_KANTE = {"Sonne": 33.6, "Sonne_Wolke": 25.4, "Wolke": 19.7, "Regen": 21.9, "Schnee": 21.9, "Gewitter": 21.9,
+              "Nebel": 22.6, "Mond": 35.7, "Schneeregen": 21.9}
 
 
 NAVY = (0x0B, 0x1A, 0x52)
@@ -48,15 +46,27 @@ def wind_punkte(wind):
     return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 7)}
 
 
-# Vier gleich breite Spalten: Icon, Uhrzeit und Gradzahl stehen mittig uebereinander.
-ICON_X = {"iconLinks": -430, "iconRechts": 290}
+# Alle Listen-Icons stehen in einer Spalte
+# (x relativ zum Halter in der Icon-Mitte, um den sie beim Aufbau wachsen)
+ICON_X = {"iconLinks": -42, "iconRechts": -42}
+TAG_INNEN_X = -98   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
+GELB = 0xFFFFE680
 
 
-def tinten(argb, dunkel=False, zahl_weiss=False):
-    """Icons, Uhrzeiten, Titel weiss (auf hellem Verlauf dunkelblau); Gradzahlen dunkelblau (ARGB-Ints)."""
+def tag_x(symbol):
+    """x-Position des Halters (Mitte) vom grossen Icon (140 %), linke Tintenkante bei x = 88."""
+    return round(88 - 540 - ICON_KANTE[symbol] * 1.4 - TAG_INNEN_X, 1)
+
+
+def hell(rgb):
+    return 0.299 * ((rgb >> 16) & 255) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255) >= HELL_AB
+
+
+def tinten(dunkel=False):
+    """Alles ausserhalb der Kacheln hat eine Farbe: weiss, auf hellem Verlauf dunkelblau (ARGB-Ints)."""
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
-    weiss = navy if dunkel else 0xFFFFFFFF
-    return {"tinte": weiss, "tinteHalb": (0x99000000 | (navy & 0xFFFFFF)) if dunkel else 0x99FFFFFF, "tinteZahl": 0xFFFFFFFF if zahl_weiss else navy}
+    farbe = navy if dunkel else 0xFFFFFFFF
+    return {"tinte": farbe, "tinteHalb": (0x99000000 | (farbe & 0xFFFFFF)), "tinteZahl": farbe}
 
 
 HTML = """<html><body style="margin:0;background:__HG__;position:relative;width:1080px;height:1920px;overflow:hidden">
@@ -90,6 +100,10 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     inst.string('feuchte').value = '0 %';
     inst.number('feuchteFuellung').value = 0;
     inst.number('tempGroesse').value = D.tempGroesse;
+    inst.number('tagGroesse').value = D.tagGroesse;
+    inst.number('tagX').value = D.tagX;
+    inst.number('tagInnenX').value = D.tagInnenX;
+    inst.string('tagesTemp').value = D.tagesTemp;
     inst.number('iconLinks').value = D.iconLinks;
     inst.number('iconRechts').value = D.iconRechts;
     for (const [k, v] of Object.entries(D.farben)) inst.color(k).value = v;
@@ -123,15 +137,21 @@ window.bild = (i, ms) => { __step(ms); zaehl(i + 1); effekt(i); };
 
 
 def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(), hintergrund=(0x0B1A52, 0x0B1A52),
-                sekunden=SEKUNDEN, fps=FPS):
-    """zeiten: {6|12|18|22: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...}"""
+                sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True):
+    """zeiten: {6|12|16|20|23: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...} (Rive-Kachel, unsichtbar)
+    tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
-    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(farben[f"farbe{h}"], dunkel, zahl_weiss)} for h, z in zeiten.items()}
+    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(dunkel)} for h, z in zeiten.items()}
+    orte[TAG_KEY] = {"symbol": SYMBOL_IDX[tag_symbol], "temp": "", **tinten(dunkel)}
+    navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
+    textfarben = {"feiertagFarbe": GELB if gelb and not dunkel else tinten(dunkel)["tinte"],
+                  "quelleFarbe": navy if hell(hintergrund[1]) else 0xFFFFFFFF}
     daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
-             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind)},
-             "start": LOOP_START, **ICON_X, "tempGroesse": temp_groesse([z["temp"] for z in zeiten.values()])}
+             "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
+             "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
+             "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp}
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
