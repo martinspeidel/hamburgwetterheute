@@ -20,8 +20,8 @@ SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
 WIND_ZAEHLEN = (70, 108)
 FEUCHTE_ZAEHLEN = (48, 90)
-# Start der Icon-Loops je Spalte in Bildern (60 fps): die Loops laufen versetzt, nicht im Gleichtakt
-LOOP_START = {"Nord": 52, "Altona": 50, "Mitte": 61, "Eimsbuettel": 72, "Bergedorf": 83, "Wandsbek": 94}
+# Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
+LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
 
 
 TEMP_GROESSE = 52   # Gradzahlen in der Liste
