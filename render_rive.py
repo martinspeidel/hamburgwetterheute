@@ -18,10 +18,10 @@ FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (84, 122)
-FEUCHTE_ZAEHLEN = (62, 104)
+WIND_ZAEHLEN = (70, 108)
+FEUCHTE_ZAEHLEN = (48, 90)
 # Start der Icon-Loops je Spalte in Bildern (60 fps): die Loops laufen versetzt, nicht im Gleichtakt
-LOOP_START = {"Nord": 52, "Altona": 64, "Mitte": 75, "Eimsbuettel": 86, "Bergedorf": 97, "Wandsbek": 108}
+LOOP_START = {"Nord": 52, "Altona": 50, "Mitte": 61, "Eimsbuettel": 72, "Bergedorf": 83, "Wandsbek": 94}
 
 
 TEMP_GROESSE = 52   # Gradzahlen in der Liste
@@ -93,6 +93,7 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     inst = r.viewModelByName('HamburgWetter').instance();
     inst.string('datum').value = D.datum;
     inst.string('satz').value = D.satz;
+    for (const [k, v] of Object.entries(D.ereignisse)) inst.string(k).value = v;
     inst.string('feiertag').value = D.feiertag;
     inst.string('sonnenaufgang').value = D.auf;
     inst.string('sonnenuntergang').value = D.unter;
@@ -138,7 +139,7 @@ window.bild = (i, ms) => { __step(ms); zaehl(i + 1); effekt(i); };
 
 def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(), hintergrund=(0x0B1A52, 0x0B1A52),
                 sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True):
-    """zeiten: {6|12|16|20|23: {"symbol": name, "temp": "3°"}}; farben: {"farbe6": 0xAARRGGBB, ...} (Rive-Kachel, unsichtbar)
+    """zeiten: {6|12|16|20|23: {"symbol": name, "temp": "3°", "ereignis": "Regen"|""}}; farben: {"farbe6": 0xAARRGGBB, ...} (Rive-Kachel, unsichtbar)
     tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
@@ -147,8 +148,9 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     orte[TAG_KEY] = {"symbol": SYMBOL_IDX[tag_symbol], "temp": "", **tinten(dunkel)}
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
     textfarben = {"feiertagFarbe": GELB if gelb and not dunkel else tinten(dunkel)["tinte"],
-                  "quelleFarbe": navy if hell(hintergrund[1]) else 0xFFFFFFFF}
-    daten = {"datum": datum, "orte": orte, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
+                  "quelleFarbe": tinten(dunkel)["tinte"]}  # Quellenzeile wie der uebrige Text
+    ereignisse = {f"ereignis{h}": z.get("ereignis", "") for h, z in zeiten.items()}
+    daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
              "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
              "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp}

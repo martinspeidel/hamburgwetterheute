@@ -93,6 +93,18 @@ def hole_ort(lat, lon, heute):
 SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
 ZEITEN = (6, 12, 16, 20, 23)
 HAMBURG_LAT, HAMBURG_LON = 53.551, 9.994
+# Besondere Ereignisse fuer die Spalte neben Morgen, Mittag ...; Sonne und Wolken bleiben leer
+EREIGNIS = {"thunderstorm": "Gewitter", "hail": "Hagel", "sleet": "Schneeregen", "snow": "Schnee",
+            "rain": "Regen", "fog": "Nebel"}
+STURMBOE = 62   # km/h, ab Windstaerke 8
+
+
+def ereignis(h):
+    """Ein Wort fuer die Stunde; Gewitter geht vor Sturm, Sturm vor Niederschlag."""
+    if h["icon"] != "thunderstorm" and (h["icon"] == "wind" or (h.get("wind_gust_speed") or 0) >= STURMBOE):
+        return "Sturm"
+    return EREIGNIS.get(h["icon"], "")
+
 
 
 def hole_zeiten(heute):
@@ -112,7 +124,8 @@ def hole_zeiten(heute):
             raise RuntimeError(f"Wert fuer {std} Uhr fehlt")
         if not (-30 <= h["temperature"] <= 42):
             raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
-        zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"]}
+        zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"],
+                       "ereignis": ereignis(h)}
     return zeiten
 
 
@@ -412,7 +425,7 @@ def main():
         heute = jetzt.date().isoformat()
         if a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
-                      16: {"symbol": "Regen", "temp": "10°"}, 20: {"symbol": "Wolke", "temp": "6°"},
+                      16: {"symbol": "Regen", "temp": "10°", "ereignis": "Regen"}, 20: {"symbol": "Wolke", "temp": "6°"},
                       23: {"symbol": "Mond", "temp": "3°"}}
         else:
             zeiten = hole_zeiten(heute)
