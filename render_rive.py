@@ -24,8 +24,8 @@ FEUCHTE_ZAEHLEN = (48, 90)
 LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
 
 
-TEMP_GROESSE = 56   # Gradzahlen in der Liste
-TAG_GROESSE = 124   # grosse Tagestemperatur
+TEMP_GROESSE = 58   # Gradzahlen in der Liste
+TAG_GROESSE = 128   # grosse Tagestemperatur
 # Linke Tintenkante jedes Icons in seinem 140er-Feld (fuer das grosse Icon: buendig bei x = 88)
 ICON_KANTE = {"Sonne": 33.6, "Sonne_Wolke": 25.4, "Wolke": 19.7, "Regen": 21.9, "Schnee": 21.9, "Gewitter": 21.9,
               "Nebel": 22.6, "Mond": 35.7, "Schneeregen": 21.9}
