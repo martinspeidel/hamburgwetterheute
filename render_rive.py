@@ -24,8 +24,8 @@ FEUCHTE_ZAEHLEN = (48, 90)
 LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
 
 
-TEMP_GROESSE = 58   # Gradzahlen in der Liste
-TAG_GROESSE = 128   # grosse Tagestemperatur
+TEMP_GROESSE = 62   # Gradzahlen in der Liste
+TAG_GROESSE = 142   # grosse Tagestemperatur
 # Linke Tintenkante jedes Icons in seinem 140er-Feld (fuer das grosse Icon: buendig bei x = 88)
 ICON_KANTE = {"Sonne": 33.6, "Sonne_Wolke": 25.4, "Wolke": 19.7, "Regen": 21.9, "Schnee": 21.9, "Gewitter": 21.9,
               "Nebel": 22.6, "Mond": 35.7, "Schneeregen": 21.9}
@@ -49,13 +49,13 @@ def wind_punkte(wind):
 # Alle Listen-Icons stehen in einer Spalte
 # (x relativ zum Halter in der Icon-Mitte, um den sie beim Aufbau wachsen)
 ICON_X = {"iconLinks": -42, "iconRechts": -42}
-TAG_INNEN_X = -98   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
+TAG_INNEN_X = -107.8   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
 GELB = 0xFFFFE680
 
 
 def tag_x(symbol):
-    """x-Position des Halters (Mitte) vom grossen Icon (140 %), linke Tintenkante bei x = 88."""
-    return round(88 - 540 - ICON_KANTE[symbol] * 1.4 - TAG_INNEN_X, 1)
+    """x-Position des Halters (Mitte) vom grossen Icon (154 %), linke Tintenkante bei x = 88."""
+    return round(88 - 540 - ICON_KANTE[symbol] * 1.54 - TAG_INNEN_X, 1)
 
 
 def hell(rgb):
