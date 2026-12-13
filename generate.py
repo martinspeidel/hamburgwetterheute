@@ -313,17 +313,7 @@ TEXTE = {  # Symbol -> (Ueberschrift, Satz fuers Umland)
 }
 
 
-SAETZE = {  # Symbol -> Satz fuers Video (eine Zeile, Rive-Textfeld 960 px breit)
-    "Sonne": "Heute scheint die Sonne.",
-    "Sonne_Wolke": "Mal Sonne, mal Wolken.",
-    "Wolke": "Heute bleibt es grau.",
-    "Regen": "Nimm heute den Schirm mit.",
-    "Schneeregen": "Heute gibt es Schneeregen.",
-    "Schnee": "Heute fällt Schnee.",
-    "Gewitter": "Heute kann es gewittern.",
-    "Nebel": "Heute ist es neblig.",
-    "Mond": "Klare Nacht.",
-}
+from sprueche import SAETZE, satz_fuer
 
 # Verlaufsfarben je Tageszeit (ARGB). Bei Wolken/Niederschlag: mittags weiss statt gelb, abends weisshellblau statt lila.
 FARBEN = {6: 0xFFE6EEFB, 12: 0xFFA4B2D6, 18: 0xFF6176B1, 22: 0xFF1F3A8C}   # senkrechter Verlauf: unten hell, oben dunkel
@@ -430,13 +420,14 @@ def main():
         else:
             zeiten = hole_zeiten(heute)
         sym = (a.thema if a.thema in SAETZE else "Wolke" if a.thema else "Regen") if a.demo else haupt_symbol(daten)
-        satz = SAETZE.get(sym, "Das Wetter\nheute")
+        fest = (a.feiertag or "") if a.demo else feiertag(jetzt.date())
+        satz = satz_fuer(sym, jetzt.date(), fest)
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=(a.feiertag or "") if a.demo else feiertag(jetzt.date()), zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
                     effekte_namen=[n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
                                                                    ("sturm", th == "Sturm")) if an])
