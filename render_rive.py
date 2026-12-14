@@ -18,8 +18,8 @@ FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (70, 108)
-FEUCHTE_ZAEHLEN = (48, 90)
+WIND_ZAEHLEN = (92, 130)
+FEUCHTE_ZAEHLEN = (72, 114)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
 LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
 

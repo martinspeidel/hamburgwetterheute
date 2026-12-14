@@ -5,7 +5,7 @@ Aufruf:  python generate.py            -> out/wetter.mp4 + out/wetter.png
          python generate.py --demo     -> feste Beispielwerte (Test ohne Internet)
 Bricht mit Fehlercode ab, wenn Daten fehlen oder unplausibel sind (dann wird nichts gepostet).
 """
-import argparse, json, re, subprocess, sys, urllib.request, base64
+import argparse, json, os, re, subprocess, sys, time, urllib.request, base64
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -195,6 +195,20 @@ def hole_daten(nur_hamburg=False):
         tmin, tmax, sym, wind, feuchte = hole_ort(lat, lon, heute)
         ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym, wind=wind, feuchte=feuchte))
     return ergebnis
+
+
+PAUSEN = (30, 60, 120, 240)   # Sekunden vor dem 2. bis 5. Versuch, zusammen 7,5 Minuten
+
+
+def mit_neuversuch(holen):
+    """Holt Daten; klappt es nicht (Dienst weg, Werte unvollstaendig oder unplausibel), nach einer Pause noch einmal."""
+    for versuch, pause in enumerate(PAUSEN, start=1):
+        try:
+            return holen()
+        except Exception as e:
+            print(f"Versuch {versuch} fehlgeschlagen: {e}. Neuer Versuch in {pause} s.", file=sys.stderr, flush=True)
+            time.sleep(pause)
+    return holen()   # letzter Versuch: ein Fehler bricht jetzt ab
 
 
 def demo_daten():
@@ -401,10 +415,14 @@ def main():
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     rive = (ROOT / "assets/hamburg.riv").exists() and not a.static
-    daten = demo_daten() if a.demo else hole_daten(nur_hamburg=rive)
-    if a.demo and rive:
-        daten = [d for d in daten if d["name"] == "HAMBURG"]
-    pruefe(daten)
+    def holen():
+        daten = demo_daten() if a.demo else hole_daten(nur_hamburg=rive)
+        if a.demo and rive:
+            daten = [d for d in daten if d["name"] == "HAMBURG"]
+        pruefe(daten)
+        return daten
+
+    daten = holen() if a.demo else mit_neuversuch(holen)
     (OUT / "daten.json").write_text(json.dumps(daten, ensure_ascii=False, indent=1), encoding="utf-8")
     for d in daten:
         d["temp_text"] = f"{fmt(d['tmin'])} / {fmt(d['tmax'])}"
@@ -418,7 +436,7 @@ def main():
                       16: {"symbol": "Regen", "temp": "10°", "ereignis": "Regen"}, 20: {"symbol": "Wolke", "temp": "6°"},
                       23: {"symbol": "Mond", "temp": "3°"}}
         else:
-            zeiten = hole_zeiten(heute)
+            zeiten = mit_neuversuch(lambda: hole_zeiten(heute))
         sym = (a.thema if a.thema in SAETZE else "Wolke" if a.thema else "Regen") if a.demo else haupt_symbol(daten)
         fest = (a.feiertag or "") if a.demo else feiertag(jetzt.date())
         satz = satz_fuer(sym, jetzt.date(), fest)
@@ -442,4 +460,6 @@ if __name__ == "__main__":
         main()
     except Exception as e:  # nichts posten, wenn etwas nicht stimmt
         print("FEHLER:", e, file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS"):   # steht dann direkt auf der Lauf-Seite, auch ohne Anmeldung
+            print(f"::error::FEHLER: {e}", flush=True)
         sys.exit(1)
