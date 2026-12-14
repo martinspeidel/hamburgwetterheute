@@ -73,7 +73,7 @@ def tinten(dunkel=False):
 SIL_DECKUNG = 0.16
 SIL_HINTEN = 1.0      # beide Ebenen im selben Ton, damit die Flaeche durchgaengig bleibt; Tiefe entsteht durch das Tempo
 # (Datei, Staerke, Weg in Pixeln ueber das ganze Video: negativ = nach links, Mitte = Grundposition) - hinten zuerst
-SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -14), ("silhouette_vorne.svg", 1.0, -50))
+SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -17), ("silhouette_vorne.svg", 1.0, -64))
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
 
