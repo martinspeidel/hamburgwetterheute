@@ -73,7 +73,8 @@ def tinten(dunkel=False):
 SIL_DECKUNG = 0.16
 SIL_HINTEN = 1.0      # beide Ebenen im selben Ton, damit die Flaeche durchgaengig bleibt; Tiefe entsteht durch das Tempo
 # (Datei, Staerke, Weg in Pixeln ueber das ganze Video: negativ = nach links, Mitte = Grundposition) - hinten zuerst
-SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -17), ("silhouette_vorne.svg", 1.0, -64))
+SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -17), ("silhouette_vorne.svg", 1.0, -84))
+SIL_TIEFER = 0        # Silhouette samt Ausblendung um so viele Pixel nach unten
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
 
@@ -96,9 +97,9 @@ def silhouette(farbe):
     ebenen = ""
     for datei, staerke, weg in SIL_EBENEN:
         svg = (ROOT / "assets" / datei).read_text(encoding="utf-8")
-        ebenen += svg.replace("<svg", f'<svg data-weg="{weg}" style="position:absolute;left:-118px;top:577.8px;width:1473.9px;height:737px;'
+        ebenen += svg.replace("<svg", f'<svg data-weg="{weg}" style="position:absolute;left:-118px;top:{577.8 + SIL_TIEFER}px;width:1473.9px;height:737px;'
                                       f'overflow:visible;opacity:{staerke}"', 1)
-    maske = "linear-gradient(#000 670px,rgba(0,0,0,.9) 1220px,transparent 1620px)"
+    maske = f"linear-gradient(#000 {670 + SIL_TIEFER}px,rgba(0,0,0,.9) {1220 + SIL_TIEFER}px,transparent {1620 + SIL_TIEFER}px)"
     return (f'<style>#silhouette svg,#silhouette svg *{{fill:#{farbe:06X}!important}}</style>'
             f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;'
             f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{ebenen}</div>')
