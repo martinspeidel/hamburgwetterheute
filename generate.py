@@ -429,7 +429,7 @@ def main():
     if rive:
         from render_rive import render_rive
         jetzt = datetime.now(TZ)
-        datum = f"Hamburg, {jetzt.day}. {MONATE_KURZ[jetzt.month-1]} {jetzt.year}"
+        datum = f"Hamburg, {WOCHENTAGE[jetzt.weekday()][:2].capitalize()}. {jetzt.day}. {MONATE_KURZ[jetzt.month-1]} {jetzt.year}"
         heute = jetzt.date().isoformat()
         if a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
