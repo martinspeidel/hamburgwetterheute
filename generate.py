@@ -433,6 +433,24 @@ def verlauf_farben(zeiten, sym="gemischt"):
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
 
 
+JAHRESZEIT = {12: "winter", 1: "winter", 2: "winter", 3: "fruehling", 4: "fruehling", 5: "fruehling",
+              6: "sommer", 7: "sommer", 8: "sommer", 9: "herbst", 10: "herbst", 11: "herbst"}
+# Atmo nach dem Tagesthema (Quellen: assets/QUELLEN.md)
+ATMO = {"Regen": "regen", "Schneeregen": "regen", "Gewitter": "regen", "Sturm": "wind", "Schnee": "wind", "Frost": "wind",
+        "Sonne": "voegel", "Sonne_Wolke": "voegel", "Hitze": "voegel"}   # sonst: Hafen
+
+
+def tonspuren(tag, th):
+    """Musik nach Jahreszeit (jeden Tag das naechste Stueck), dazu die Atmo zum Wetter."""
+    stuecke = sorted((ROOT / "assets/musik").glob(f"{JAHRESZEIT[tag.month]}_*.m4a"))
+    if not stuecke:
+        raise RuntimeError("Keine Musik fuer diese Jahreszeit in assets/musik")
+    musik = stuecke[tag.toordinal() % len(stuecke)]
+    atmo = ROOT / "assets/atmo" / f"{ATMO.get(th, 'hafen')}.m4a"
+    print("Ton:", musik.name, atmo.name)
+    return musik, atmo
+
+
 def haupt_symbol(daten):
     from collections import Counter
     return Counter(d["symbol"] for d in daten).most_common(1)[0][0]
@@ -497,7 +515,7 @@ def main():
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
-        render_rive(zeiten, datum, OUT / "wetter.mp4", satz,
+        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=tonspuren(jetzt.date(), th),
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",

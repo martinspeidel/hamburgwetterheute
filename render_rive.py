@@ -2,7 +2,7 @@
 
 Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,1 s Schwenk zur
 Uebersicht) und die Aufbau-Animation mit. Hier pro Bild gesetzt werden: die Gradzahl im Vorspann,
-der Zoom der Silhouette sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
+sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
 import base64, json, shutil, subprocess, tempfile
 from pathlib import Path
 
@@ -74,42 +74,6 @@ def tinten(dunkel=False):
     return {"tinte": farbe, "tinteHalb": (0x99000000 | (farbe & 0xFFFFFF)), "tinteZahl": farbe}
 
 
-# Hamburg-Silhouette hinter der Tabelle: liegt zwischen Verlauf und Rive, in der Farbe des Verlaufs, laeuft nach unten aus
-SIL_DECKUNG = 0.16
-SIL_HINTEN = 1.0      # beide Ebenen im selben Ton, damit die Flaeche durchgaengig bleibt; Tiefe entsteht durch das Tempo
-# (Datei, Staerke, Weg in Pixeln ueber das ganze Video: negativ = nach links, Mitte = Grundposition) - hinten zuerst
-SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, 22), ("silhouette_vorne.svg", 1.0, 110))
-SIL_TIEFER = 0        # Silhouette samt Ausblendung um so viele Pixel nach unten
-SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
-
-
-HELL_MITTE, HELL_KACHELN, HELL_UNTEN = 0.10, 0.13, 0.0   # dunkle Verlaeufe aufhellen (Anteil Weiss): Tabelle, Kacheln, unterer Rand
-
-
-def verlauf(oben, unten, dunkel):
-    """CSS-Verlauf oben -> unten; bei weisser Schrift in der Mitte und unten etwas heller."""
-    if dunkel:
-        return "linear-gradient(#%06X,#%06X)" % (oben, unten)
-    teile = lambda c: ((c >> 16) & 255, (c >> 8) & 255, c & 255)
-    heller = lambda c, a: "#%02X%02X%02X" % tuple(round(x + (255 - x) * a) for x in c)
-    o, u = teile(oben), teile(unten)
-    mitte = [(a + b) / 2 for a, b in zip(o, u)]
-    kacheln = [a + (b - a) * 0.72 for a, b in zip(o, u)]
-    return f"linear-gradient(#{oben:06X},{heller(mitte, HELL_MITTE)} 55%,{heller(kacheln, HELL_KACHELN)} 72%,{heller(u, HELL_UNTEN)})"
-
-
-def silhouette(farbe):
-    ebenen = ""
-    for datei, staerke, weg in SIL_EBENEN:
-        svg = (ROOT / "assets" / datei).read_text(encoding="utf-8")
-        ebenen += svg.replace("<svg", f'<svg data-weg="{weg}" style="position:absolute;left:-118px;top:{577.8 + SIL_TIEFER}px;width:1473.9px;height:737px;'
-                                      f'overflow:visible;opacity:{staerke}"', 1)
-    maske = f"linear-gradient(#000 {670 + SIL_TIEFER}px,rgba(0,0,0,.9) {1220 + SIL_TIEFER}px,transparent {1620 + SIL_TIEFER}px)"
-    return (f'<style>#silhouette svg,#silhouette svg *{{fill:#{farbe:06X}!important}}</style>'
-            f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:540px 1215px;'
-            f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{ebenen}</div>')
-
-
 HTML = """<html><body style="margin:0;background:__HG__;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script>
 // Eigene, schrittweise Uhr: jeder Aufruf von __step() ist genau ein Bild. So laeuft die Animation
@@ -121,7 +85,6 @@ performance.now = () => window.__t;
 window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach(cb => cb(window.__t)); };
 </script>
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
-__SIL__
 <canvas id="c" width="1080" height="1920" style="position:relative;width:1080px;height:1920px"></canvas>
 <canvas id="s" width="1080" height="1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"></canvas>
 <script>
@@ -192,9 +155,6 @@ window.zaehl = f => {
   const ganz = t => breite(t, 144, -2, 'Gradschrift'), rechts = t => ganz(t.slice(t.indexOf('/')));
   inst.number('tempDx').value = ((ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 + rechts(jetzt) - rechts(D.tagesTemp)) * (1 - p);
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
-  // Silhouette etwas nach links, damit der Michel am Anfang neben dem Icon steht; beide Ebenen wandern nach rechts, wie der Schwenk
-  document.getElementById('silhouette').style.transform = `translate(${-45 * (1 - p)}px, ${30 * (1 - p)}px) scale(${1 + 0.55 * (1 - p)})`;
-  for (const s of document.querySelectorAll('#silhouette svg')) s.style.transform = `translateX(${(f / D.bilder - 0.5) * s.dataset.weg - 130}px)`;
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
   const e = ease(__FZ0__, __FZ1__, f);
@@ -211,9 +171,9 @@ window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
 
 
 def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(), hintergrund=(0x0B1A52, 0x0B1A52),
-                sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True):
+                sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True, ton=()):
     """zeiten: {6|12|16|20|23: {"symbol": name, "temp": "3°", "ereignis": "Regen"|""}}; farben: {"farbe6": 0xAARRGGBB, ...} (Rive-Kachel, unsichtbar)
-    tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe"""
+    tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe; ton: Tonspuren (Musik, Atmo), schon fertig ausgepegelt"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
@@ -232,9 +192,8 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
     schrift = base64.b64encode((ROOT / SCHRIFT).read_bytes()).decode()
     grad = base64.b64encode((ROOT / SCHRIFT_GRAD).read_bytes()).decode()
-    hg = verlauf(*hintergrund, dunkel)
-    sil = silhouette(SIL_GOLD if dunkel else hintergrund[0])
-    html = (HTML.replace("__SIL__", sil).replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv).replace("__SCHRIFT__", schrift).replace("__GRAD__", grad)
+    hg = "linear-gradient(#%06X,#%06X)" % hintergrund
+    html = (HTML.replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv).replace("__SCHRIFT__", schrift).replace("__GRAD__", grad)
             .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())
@@ -261,14 +220,20 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
             pg.screenshot(path=str(bilder / f"b_{i:04d}.png"))
         pg.screenshot(path=str(mp4.with_suffix(".png")))
         b.close()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(bilder / "b_%04d.png"),
-                    "-vf", "format=yuv420p", "-r", str(fps), "-c:v", "libx264", "-crf", "14",
-                    "-movflags", "+faststart", str(mp4)], check=True)
+    spuren = [arg for datei in ton for arg in ("-i", str(datei))]
+    mischen = []
+    if ton:
+        ein = "".join(f"[{k + 1}:a]" for k in range(len(ton)))
+        mischen = ["-filter_complex", f"{ein}amix=inputs={len(ton)}:duration=longest:normalize=0,alimiter=limit=0.7:level=disabled,apad[ton]",
+                   "-map", "0:v", "-map", "[ton]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(bilder / "b_%04d.png"), *spuren,
+                    "-vf", "format=yuv420p", "-r", str(fps), "-c:v", "libx264", "-crf", "14", *mischen,
+                    "-t", str(n / fps), "-movflags", "+faststart", str(mp4)], check=True)
     shutil.rmtree(tmp, ignore_errors=True)
-    pruefe_video(mp4, n, fps)
+    pruefe_video(mp4, n, fps, bool(ton))
 
 
-def pruefe_video(mp4, n, fps):
+def pruefe_video(mp4, n, fps, mit_ton=False):
     """Stellt sicher, dass das Video wirklich mit der erwarteten Bildrate und Bildzahl herauskommt."""
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
                           "-show_entries", "stream=r_frame_rate,avg_frame_rate,nb_read_frames,width,height",
@@ -277,4 +242,7 @@ def pruefe_video(mp4, n, fps):
     num, den = (int(x) for x in s["r_frame_rate"].split("/"))
     if num / den != fps or int(s["nb_read_frames"]) != n or (s["width"], s["height"]) != (1080, 1920):
         raise RuntimeError(f"Video hat nicht das erwartete Format: {s}")
+    if mit_ton and not subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name",
+                                       "-of", "csv=p=0", str(mp4)], check=True, capture_output=True, text=True).stdout.strip():
+        raise RuntimeError("Video hat keine Tonspur")
     print(f"Video geprueft: {s['width']}x{s['height']}, {num / den:g} fps, {s['nb_read_frames']} Bilder")
