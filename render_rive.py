@@ -1,6 +1,6 @@
-"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 13 s, 60 fps).
+"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 14 s, 60 fps).
 
-Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,1 s Schwenk zur
+Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,9 s Schwenk zur
 Uebersicht) und die Aufbau-Animation mit. Hier pro Bild gesetzt werden: die Gradzahl im Vorspann,
 sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
 import array, base64, json, re, shutil, subprocess, tempfile, wave
@@ -16,9 +16,9 @@ SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4,
               "Nebel": 6, "Mond": 7, "Schneeregen": 8}
 FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
-SEKUNDEN = 13
+SEKUNDEN = 14
 # Zeitachse in Bildern bei 60 fps. VORSPANN = Laenge von "Warten" in Rive, danach laeuft "Intro"
-VORSPANN = 146
+VORSPANN = 191
 WIND_ZAEHLEN = (VORSPANN + 147, VORSPANN + 180)    # startet nach einer kurzen Pause hinter dem Niederschlag
 FEUCHTE_ZAEHLEN = (VORSPANN + 96, VORSPANN + 138)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
@@ -56,6 +56,8 @@ def wind_punkte(wind):
 ICON_X = {"iconLinks": -42, "iconRechts": -42}
 TAG_INNEN_X = -107.8   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
 GELB = 0xFFFFE680
+# Unter diesen Wolken haengt etwas (Tropfen, Flocken, Blitz): im Vorspann Icon hoeher und Temperatur tiefer
+MIT_ANHAENGSEL = ("Regen", "Schnee", "Schneeregen", "Gewitter")
 
 
 def tag_x(symbol):
@@ -91,7 +93,7 @@ window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach
 const D = __DATA__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
 window.ready = false; let inst, r, F = 1;
-// Schwenk vom Vorspann zur Uebersicht (Bild 127 bis 178), gleiche Kurve wie in Rive
+// Schwenk vom Vorspann zur Uebersicht (Bild 172 bis 223), gleiche Kurve wie in Rive
 const bez = (x1, y1, x2, y2) => x => {
   if (x <= 0) return 0; if (x >= 1) return 1;
   const v = (p, q, t) => 3 * p * t * (1 - t) * (1 - t) + 3 * q * t * t * (1 - t) + t * t * t;
@@ -136,6 +138,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
       o.number('symbol').value = v.symbol;
       o.string('temperatur').value = v.temp;
       o.boolean('laeuft').value = false;
+      o.number('hintenGroesse').value = 100;
       o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb; o.color('tinteZahl').value = v.tinteZahl;
     }
     r.bindViewModelInstance(inst);
@@ -144,9 +147,17 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
 // Ease-out (stark abbremsend): schneller Start, weiches Ende
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
 __EFFEKTE__
+// Der hintere Kreis der Wolke waechst mit derselben Kurve wie der vordere, aber VERSATZ Bilder spaeter
+const VERSATZ = 6;
+const POP = [[34,0],[36,100],[38,186],[40,250],[42,303],[44,336],[46,357],[50,371],[58,364],[68,357]];
+const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
+  const i = POP.findIndex(p => p[0] >= f), [a, va] = POP[i - 1], [b, vb] = POP[i]; return va + (vb - va) * (f - a) / (b - a); };
 window.zaehl = f => {
-  const p = schwenk((f - 127) / 51);
+  inst.viewModel('Nord').number('hintenGroesse').value = f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0);
+  const p = schwenk((f - 172) / 51);
   inst.string('datum').value = D.datum;   // steht von Anfang an da
+  inst.number('tagY').value = -400 - 50 * D.platz * (1 - p);
+  inst.number('tempDy').value = 40 * D.platz * (1 - p);
   // Gradzahl zaehlt von 0 hoch bzw. runter: schnell los, dann abbremsen
   const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (f - 54) / 38)), 2);
   const jetzt = D.tagesTemp.replace(/([-\u2212])?(\\d+)/g, (m, vz, z) => { const v = Math.round(z * k); return (vz && v ? vz : '') + v; });
@@ -173,7 +184,7 @@ window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
 
 TICK_ABSTAND = 3        # Bilder: hoechstens 20 Ticks pro Sekunde
 TICK_DB = -22                            # Spitzenpegel des Zaehl-Ticks in dBFS
-TABELLE_AB = 170                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
+TABELLE_AB = 215                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
 
 
 def tick_bilder(n, tages_temp, wind, feuchte):
@@ -240,7 +251,8 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "niederschlagTitel": niederschlag_titel, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
              "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
-             "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp}
+             "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp,
+             "platz": int(tag_symbol in MIT_ANHAENGSEL)}
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
