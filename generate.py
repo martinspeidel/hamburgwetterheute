@@ -5,7 +5,7 @@ Aufruf:  python generate.py            -> out/wetter.mp4 + out/wetter.png
          python generate.py --demo     -> feste Beispielwerte (Test ohne Internet)
 Bricht mit Fehlercode ab, wenn Daten fehlen oder unplausibel sind (dann wird nichts gepostet).
 """
-import argparse, json, math, os, re, subprocess, sys, time, urllib.request, base64
+import argparse, json, math, os, random, re, subprocess, sys, time, urllib.request, base64
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -66,6 +66,22 @@ def niederschlag(h):
     return None if mm is None else (100 if mm > 0 else 0)
 
 
+def ueberwiegend_schnee(stunden):
+    """True, wenn am Tag mehr Schnee als Regen faellt (nach Menge, ohne Mengen nach Stunden)."""
+    schnee, regen = [0.0, 0], [0.0, 0]
+    for h in stunden:
+        art = h.get("condition")
+        if art in (None, "dry", "fog"):
+            art = h.get("icon")
+        ziel = schnee if art == "snow" else regen if art in ("rain", "hail", "thunderstorm") else None
+        if ziel:
+            ziel[0] += h.get("precipitation") or 0
+            ziel[1] += 1
+    if schnee[0] or regen[0]:
+        return schnee[0] > regen[0]
+    return schnee[1] > regen[1]
+
+
 def hole_ort(lat, lon, heute):
     from datetime import timedelta
     morgen = (datetime.fromisoformat(heute) + timedelta(days=1)).date().isoformat()
@@ -87,7 +103,7 @@ def hole_ort(lat, lon, heute):
     if not winde or not feuchten:
         raise RuntimeError("Keine Wind- oder Niederschlagswerte fuer den Tag")
     return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), sym_tag,
-            sum(winde) / len(winde), max(feuchten))
+            sum(winde) / len(winde), max(feuchten), ueberwiegend_schnee(tag_h))
 
 
 SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
@@ -246,8 +262,8 @@ def hole_daten(nur_hamburg=False):
     for name, lat, lon, x, y in ORTE:
         if nur_hamburg and name != "HAMBURG":
             continue
-        tmin, tmax, sym, wind, feuchte = hole_ort(lat, lon, heute)
-        ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym, wind=wind, feuchte=feuchte))
+        tmin, tmax, sym, wind, feuchte, schnee = hole_ort(lat, lon, heute)
+        ergebnis.append(dict(name=name, x=x, y=y, tmin=tmin, tmax=tmax, symbol=sym, wind=wind, feuchte=feuchte, schnee=schnee))
     return ergebnis
 
 
@@ -268,7 +284,7 @@ def mit_neuversuch(holen):
 def demo_daten():
     beispiel = [("Wolke", 3, 8), ("Wolke", 3, 7), ("Regen", 3, 7), ("Schnee", 2, 7),
                 ("Sonne_Wolke", 4, 8), ("Nebel", 2, 7), ("Gewitter", 2, 8)]
-    return [dict(name=o[0], x=o[3], y=o[4], tmin=b[1], tmax=b[2], symbol=b[0], wind=18, feuchte=82)
+    return [dict(name=o[0], x=o[3], y=o[4], tmin=b[1], tmax=b[2], symbol=b[0], wind=18, feuchte=82, schnee=False)
             for o, b in zip(ORTE, beispiel)]
 
 
@@ -433,22 +449,33 @@ def verlauf_farben(zeiten, sym="gemischt"):
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
 
 
-JAHRESZEIT = {12: "winter", 1: "winter", 2: "winter", 3: "fruehling", 4: "fruehling", 5: "fruehling",
-              6: "sommer", 7: "sommer", 8: "sommer", 9: "herbst", 10: "herbst", 11: "herbst"}
-# Atmo nach dem Tagesthema (Quellen: assets/QUELLEN.md)
-ATMO = {"Regen": "regen", "Schneeregen": "regen", "Gewitter": "regen", "Sturm": "wind", "Schnee": "wind", "Frost": "wind",
-        "Sonne": "voegel", "Sonne_Wolke": "voegel", "Hitze": "voegel"}   # sonst: Hafen
+# Ton: jeden Tag eine von drei Fassungen, die Musik richtet sich nach der Jahreszeit (assets/QUELLEN.md).
+#   "atmo"   = Meeresrauschen und Swooshes   "beides" = leisere Atmo mit Musik   "musik" = Swooshes und Musik
+# Die Zaehl-Ticks mischt render_rive passend zu den Werten immer dazu.
+BETT = {"atmo": "spur.m4a", "beides": "atmo_leise.m4a", "musik": "swooshes.m4a"}
+GITARREN = ("gitarrenduett", "gitarre_blumen")
+# je Jahreszeit: (Stuecke mit Atmo, Stuecke ohne Atmo)
+WINTER = ("klavier_sonate7", "klavier_sonate4") + GITARREN
+MUSIK = {"winter": (WINTER, WINTER),
+         "fruehling": (("mandoline_1", "mandoline_2"),) * 2,
+         "sommer": (("gitarre_sommer", "gitarre_blues"),) * 2,
+         # die Melodica-Stuecke haben Pausen und brauchen die Atmo darunter
+         "herbst": (("melodika_1", "melodika_2"), GITARREN)}
 
 
-def tonspuren(tag, th):
-    """Musik nach Jahreszeit (jeden Tag das naechste Stueck), dazu die Atmo zum Wetter."""
-    stuecke = sorted((ROOT / "assets/musik").glob(f"{JAHRESZEIT[tag.month]}_*.m4a"))
-    if not stuecke:
-        raise RuntimeError("Keine Musik fuer diese Jahreszeit in assets/musik")
-    musik = stuecke[tag.toordinal() % len(stuecke)]
-    atmo = ROOT / "assets/atmo" / f"{ATMO.get(th, 'hafen')}.m4a"
-    print("Ton:", musik.name, atmo.name)
-    return musik, atmo
+def tonspuren(tag):
+    """Fassung und Stueck fuer einen Tag: je drei Tage jede Fassung einmal, in zufaelliger Reihenfolge.
+    Aus dem Datum berechnet, damit ein zweiter Lauf am selben Tag denselben Ton ergibt."""
+    block, stelle = divmod(tag.toordinal(), 3)
+    fassungen = list(BETT)
+    random.Random(block).shuffle(fassungen)
+    fassung = fassungen[stelle]
+    spuren = [ROOT / "assets/ton" / BETT[fassung]]
+    if fassung != "atmo":
+        jahreszeit = ("winter", "fruehling", "sommer", "herbst")[tag.month % 12 // 3]
+        lieder = MUSIK[jahreszeit][fassung == "musik"]
+        spuren.append(ROOT / "assets/musik" / f"{lieder[(block + (fassung == 'musik')) % len(lieder)]}.m4a")
+    return tuple(spuren)
 
 
 def haupt_symbol(daten):
@@ -515,7 +542,10 @@ def main():
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
-        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=tonspuren(jetzt.date(), th),
+        schnee = (a.thema in ("Schnee",)) if a.demo else mitte["schnee"]
+        ton = tonspuren(jetzt.date())
+        print("Ton:", " ".join(t.name for t in ton))
+        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",

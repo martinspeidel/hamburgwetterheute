@@ -3,7 +3,7 @@
 Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,1 s Schwenk zur
 Uebersicht) und die Aufbau-Animation mit. Hier pro Bild gesetzt werden: die Gradzahl im Vorspann,
 sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
-import base64, json, shutil, subprocess, tempfile
+import array, base64, json, re, shutil, subprocess, tempfile, wave
 from pathlib import Path
 
 import effekte
@@ -19,7 +19,7 @@ MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 13
 # Zeitachse in Bildern bei 60 fps. VORSPANN = Laenge von "Warten" in Rive, danach laeuft "Intro"
 VORSPANN = 146
-WIND_ZAEHLEN = (VORSPANN + 132, VORSPANN + 165)
+WIND_ZAEHLEN = (VORSPANN + 147, VORSPANN + 180)    # startet nach einer kurzen Pause hinter dem Niederschlag
 FEUCHTE_ZAEHLEN = (VORSPANN + 96, VORSPANN + 138)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
 LOOP_START = {"Nord": 34, **{k: VORSPANN + b for k, b in
@@ -120,6 +120,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
     inst.string('feiertag').value = D.feiertag;
     inst.string('sonnenaufgang').value = D.auf;
     inst.string('sonnenuntergang').value = D.unter;
+    inst.string('niederschlagTitel').value = D.niederschlagTitel;
     inst.string('wind').value = '0';
     inst.string('feuchte').value = '0 %';
     inst.number('feuchteFuellung').value = 0;
@@ -170,10 +171,63 @@ window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
 </script></body></html>"""
 
 
+TICK_ABSTAND = 3        # Bilder: hoechstens 20 Ticks pro Sekunde
+TICK_DB = -22                            # Spitzenpegel des Zaehl-Ticks in dBFS
+TABELLE_AB = 170                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
+
+
+def tick_bilder(n, tages_temp, wind, feuchte):
+    """Videobilder, in denen sich eine hochzaehlende Zahl aendert. Gleiche Formeln wie window.zaehl."""
+    teil = lambda a, b, f: min(1.0, max(0.0, (f - a) / (b - a)))
+    rund = lambda x: int(x + 0.5)
+    def zahlen(i):
+        f = i + 1       # Bild i zeigt zaehl(i + 1)
+        k = 1 - (1 - teil(54, 92, f)) ** 2
+        grad = [rund(int(z) * k) for z in re.findall(r"\d+", tages_temp)]
+        w = rund(wind * (1 - (1 - teil(*WIND_ZAEHLEN, f)) ** 3))
+        r = rund(feuchte * (1 - (1 - teil(*FEUCHTE_ZAEHLEN, f)) ** 3))
+        return grad + [w, r]
+    wechsel = [i for i in range(1, n) if zahlen(i) != zahlen(i - 1)]
+    ticks = []
+    for i in wechsel:
+        if not ticks or i - ticks[-1] >= TICK_ABSTAND:
+            ticks.append(i)
+    # jede Zahlengruppe endet hoerbar auf dem Endwert
+    for j, i in enumerate(wechsel):
+        if (j + 1 == len(wechsel) or wechsel[j + 1] - i > 10) and i not in ticks:
+            ticks[max(k for k, t in enumerate(ticks) if t < i)] = i
+    return ticks
+
+
+def lade_klang(datei, pegel_db):
+    """Kurzer Klang aus assets/ton, auf den gewuenschten Spitzenpegel gebracht."""
+    with wave.open(str(datei), "rb") as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, 48000):
+            raise RuntimeError(f"{datei} muss 48 kHz, mono, 16 bit sein")
+        x = array.array("h", w.readframes(w.getnframes()))
+    f = 1 if pegel_db is None else 32767 * 10 ** (pegel_db / 20) / max(1, max(abs(v) for v in x))
+    return [v * f for v in x]
+
+
+def schreibe_ticks(ziel, bilder, sekunden, fps, tick=None, tabelle=None):
+    """Tonspur mit den Zaehl-Ticks und den Klaengen zum Aufbau der Tabelle."""
+    spur = array.array("h", bytes(2 * int(sekunden * 48000)))
+    for datei, pegel_db, wann in ((tick or ROOT / "assets/ton/tick.wav", TICK_DB, bilder),
+                                  (tabelle or ROOT / "assets/ton/tabelle.wav", None, (TABELLE_AB,))):
+        klang = lade_klang(datei, pegel_db)
+        for bild in wann:
+            ab = bild * 48000 // fps
+            for k, v in enumerate(klang[:max(0, len(spur) - ab)]):
+                spur[ab + k] = max(-32768, min(32767, spur[ab + k] + int(v)))
+    with wave.open(str(ziel), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+        w.writeframes(spur.tobytes())
+
+
 def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenuntergang, farben, dunkel=False, zahl_weiss=False, feiertag="", effekte_namen=(), hintergrund=(0x0B1A52, 0x0B1A52),
-                sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True, ton=()):
+                sekunden=SEKUNDEN, fps=FPS, tag_symbol="Wolke", tages_temp="", gelb=True, ton=(), niederschlag_titel="Regen"):
     """zeiten: {6|12|16|20|23: {"symbol": name, "temp": "3°", "ereignis": "Regen"|""}}; farben: {"farbe6": 0xAARRGGBB, ...} (Rive-Kachel, unsichtbar)
-    tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe; ton: Tonspuren (Musik, Atmo), schon fertig ausgepegelt"""
+    tag_symbol/tages_temp: grosses Icon und "tief / hoch" oben; gelb: Feiertag in Gelb statt Textfarbe; ton: Tonspuren, schon fertig ausgepegelt"""
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
@@ -183,7 +237,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     textfarben = {"feiertagFarbe": GELB if gelb and not dunkel else tinten(dunkel)["tinte"],
                   "quelleFarbe": tinten(dunkel)["tinte"]}  # Quellenzeile wie der uebrige Text
     ereignisse = {f"ereignis{h}": z.get("ereignis", "") for h, z in zeiten.items()}
-    daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
+    daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "niederschlagTitel": niederschlag_titel, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
              "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
              "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp}
@@ -220,6 +274,11 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
             pg.screenshot(path=str(bilder / f"b_{i:04d}.png"))
         pg.screenshot(path=str(mp4.with_suffix(".png")))
         b.close()
+    if ton:     # zur Tonspur: ein Tick je hochgezaehlter Zahl, passend zu den Werten des Tages
+        ticks = tick_bilder(n, tages_temp, int(wind), int(feuchte))
+        schreibe_ticks(tmp / "ticks.wav", ticks, n / fps, fps)
+        print(f"Zaehl-Ticks: {len(ticks)}")
+        ton = (*ton, tmp / "ticks.wav")
     spuren = [arg for datei in ton for arg in ("-i", str(datei))]
     mischen = []
     if ton:
