@@ -70,7 +70,10 @@ def tinten(dunkel=False):
 
 
 # Hamburg-Silhouette hinter der Tabelle: liegt zwischen Verlauf und Rive, in der Farbe des Verlaufs, laeuft nach unten aus
-SIL_DECKUNG = 0.19
+SIL_DECKUNG = 0.16
+SIL_HINTEN = 1.0      # beide Ebenen im selben Ton, damit die Flaeche durchgaengig bleibt; Tiefe entsteht durch das Tempo
+# (Datei, Staerke, Weg in Pixeln ueber das ganze Video: negativ = nach links, Mitte = Grundposition) - hinten zuerst
+SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -14), ("silhouette_vorne.svg", 1.0, -50))
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
 
@@ -90,12 +93,15 @@ def verlauf(oben, unten, dunkel):
 
 
 def silhouette(farbe):
-    svg = (ROOT / "assets/hamburg_silhouette.svg").read_text(encoding="utf-8")
-    svg = svg.replace("<svg", '<svg style="position:absolute;left:-198px;top:577.8px;width:1473.9px;height:737px;overflow:visible"', 1)
+    ebenen = ""
+    for datei, staerke, weg in SIL_EBENEN:
+        svg = (ROOT / "assets" / datei).read_text(encoding="utf-8")
+        ebenen += svg.replace("<svg", f'<svg data-weg="{weg}" style="position:absolute;left:-118px;top:577.8px;width:1473.9px;height:737px;'
+                                      f'overflow:visible;opacity:{staerke}"', 1)
     maske = "linear-gradient(#000 670px,rgba(0,0,0,.9) 1220px,transparent 1620px)"
     return (f'<style>#silhouette svg,#silhouette svg *{{fill:#{farbe:06X}!important}}</style>'
             f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;'
-            f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{svg}</div>')
+            f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{ebenen}</div>')
 
 
 HTML = """<html><body style="margin:0;background:__HG__;position:relative;width:1080px;height:1920px;overflow:hidden">
@@ -152,6 +158,7 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
 __EFFEKTE__
 window.zaehl = f => {
+  for (const s of document.querySelectorAll('#silhouette svg')) s.style.transform = `translateX(${(f / D.bilder - 0.5) * s.dataset.weg}px)`;
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
   const e = ease(__FZ0__, __FZ1__, f);
