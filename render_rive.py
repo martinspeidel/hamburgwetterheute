@@ -69,6 +69,34 @@ def tinten(dunkel=False):
     return {"tinte": farbe, "tinteHalb": (0x99000000 | (farbe & 0xFFFFFF)), "tinteZahl": farbe}
 
 
+# Hamburg-Silhouette hinter der Tabelle: liegt zwischen Verlauf und Rive, in der Farbe des Verlaufs, laeuft nach unten aus
+SIL_DECKUNG = 0.28
+SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
+
+
+HELL_MITTE, HELL_UNTEN = 0.10, 0.35   # dunkle Verlaeufe nach unten aufhellen (Anteil Weiss)
+
+
+def verlauf(oben, unten, dunkel):
+    """CSS-Verlauf oben -> unten; bei weisser Schrift in der Mitte und unten etwas heller."""
+    if dunkel:
+        return "linear-gradient(#%06X,#%06X)" % (oben, unten)
+    teile = lambda c: ((c >> 16) & 255, (c >> 8) & 255, c & 255)
+    heller = lambda c, a: "#%02X%02X%02X" % tuple(round(x + (255 - x) * a) for x in c)
+    o, u = teile(oben), teile(unten)
+    mitte = [(a + b) / 2 for a, b in zip(o, u)]
+    return f"linear-gradient(#{oben:06X},{heller(mitte, HELL_MITTE)} 55%,{heller(u, HELL_UNTEN)})"
+
+
+def silhouette(farbe):
+    svg = (ROOT / "assets/hamburg_silhouette.svg").read_text(encoding="utf-8")
+    svg = svg.replace("<svg", '<svg style="position:absolute;left:-198px;top:577.8px;width:1473.9px;height:737px;overflow:visible"', 1)
+    maske = "linear-gradient(#000 670px,rgba(0,0,0,.9) 1220px,transparent 1620px)"
+    return (f'<style>#silhouette svg,#silhouette svg *{{fill:#{farbe:06X}!important}}</style>'
+            f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;'
+            f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{svg}</div>')
+
+
 HTML = """<html><body style="margin:0;background:__HG__;position:relative;width:1080px;height:1920px;overflow:hidden">
 <script>
 // Eigene, schrittweise Uhr: jeder Aufruf von __step() ist genau ein Bild. So laeuft die Animation
@@ -80,7 +108,8 @@ performance.now = () => window.__t;
 window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach(cb => cb(window.__t)); };
 </script>
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
-<canvas id="c" width="1080" height="1920" style="width:1080px;height:1920px"></canvas>
+__SIL__
+<canvas id="c" width="1080" height="1920" style="position:relative;width:1080px;height:1920px"></canvas>
 <canvas id="s" width="1080" height="1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"></canvas>
 <script>
 const D = __DATA__;
@@ -157,8 +186,9 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
-    hg = "linear-gradient(#%06X,#%06X)" % hintergrund
-    html = (HTML.replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
+    hg = verlauf(*hintergrund, dunkel)
+    sil = silhouette(SIL_GOLD if dunkel else hintergrund[0])
+    html = (HTML.replace("__SIL__", sil).replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
             .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())

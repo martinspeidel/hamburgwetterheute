@@ -5,7 +5,7 @@ Aufruf:  python generate.py            -> out/wetter.mp4 + out/wetter.png
          python generate.py --demo     -> feste Beispielwerte (Test ohne Internet)
 Bricht mit Fehlercode ab, wenn Daten fehlen oder unplausibel sind (dann wird nichts gepostet).
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.request, base64
+import argparse, json, math, os, re, subprocess, sys, time, urllib.request, base64
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -184,6 +184,60 @@ def feiertag(tag):
         date(j, 12, 26): "2. Weihnachtstag",
     }
     return namen.get(tag, "")
+
+
+def jahreszeit_beginn(jahr, k):
+    """Datum (Hamburger Zeit) von Fruehlings-, Sommer-, Herbst- oder Winteranfang, k = 0..3 (nach Meeus, Kap. 27)."""
+    from datetime import timedelta, timezone
+    y = (jahr - 2000) / 1000
+    mittel = [(2451623.80984, 365242.37404, 0.05169, -0.00411, -0.00057), (2451716.56767, 365241.62603, 0.00325, 0.00888, -0.00030),
+              (2451810.21715, 365242.01767, -0.11575, 0.00337, 0.00078), (2451900.05952, 365242.74049, -0.06223, -0.00823, 0.00032)][k]
+    jde = sum(c * y ** i for i, c in enumerate(mittel))
+    t = (jde - 2451545.0) / 36525
+    w = math.radians(35999.373 * t - 2.47)
+    dl = 1 + 0.0334 * math.cos(w) + 0.0007 * math.cos(2 * w)
+    s = sum(a * math.cos(math.radians(b + c * t)) for a, b, c in STOERUNGEN)
+    utc = datetime(2000, 1, 1, 12, tzinfo=timezone.utc) + timedelta(days=jde + 0.00001 * s / dl - 2451545.0, seconds=-69)
+    return utc.astimezone(TZ).date()
+
+
+STOERUNGEN = [(485, 324.96, 1934.136), (203, 337.23, 32964.467), (199, 342.08, 20.186), (182, 27.85, 445267.112),
+              (156, 73.14, 45036.886), (136, 171.52, 22518.443), (77, 222.54, 65928.934), (74, 296.72, 3034.906),
+              (70, 243.58, 9037.513), (58, 119.81, 33718.147), (52, 297.17, 150.678), (50, 21.02, 2281.226),
+              (45, 247.54, 29929.562), (44, 325.15, 31555.956), (29, 60.93, 4443.417), (18, 155.12, 67555.328),
+              (17, 288.79, 4562.452), (16, 198.04, 62894.029), (14, 199.76, 31436.921), (12, 95.39, 14577.848),
+              (12, 287.11, 31931.756), (12, 320.81, 34777.259), (9, 227.73, 1222.114), (8, 15.45, 16859.074)]
+
+
+def besonderer_tag(tag):
+    """Anlass ohne arbeitsfrei (Advent, Nikolaus ...), sonst ''. Treffen zwei zusammen, gilt der obere."""
+    from datetime import date, timedelta
+    j, t = tag.year, lambda n: timedelta(days=n)
+    ostern = ostersonntag(j)
+    sonntag_bis = lambda d: d - t((d.weekday() + 1) % 7)        # letzter Sonntag bis einschliesslich d
+    sonntag_ab = lambda d: d + t(6 - d.weekday())               # erster Sonntag ab d
+    advent4 = sonntag_bis(date(j, 12, 24))
+    anlaesse = [
+        (ostern, "Ostersonntag"), (ostern + t(49), "Pfingstsonntag"),
+        (date(j, 12, 24), "Heiligabend"), (date(j, 12, 31), "Silvester"), (date(j, 12, 6), "Nikolaus"),
+        *[(advent4 - t(7 * (4 - n)), f"{n}. Advent") for n in range(1, 5)],
+        (sonntag_ab(date(j, 5, 1)) + t(7), "Muttertag"), (sonntag_ab(date(j, 10, 1)), "Erntedank"),
+        (ostern - t(3), "Gründonnerstag"), (date(j, 2, 14), "Valentinstag"), (ostern - t(46), "Aschermittwoch"),
+        (sonntag_bis(date(j, 3, 31)), "Sommerzeit"), (sonntag_bis(date(j, 10, 31)), "Winterzeit"),
+        *[(jahreszeit_beginn(j, k), n) for k, n in enumerate(("Frühlingsanfang", "Sommeranfang", "Herbstanfang", "Winteranfang"))],
+        (date(j, 3, 8), "Weltfrauentag"), (date(j, 4, 1), "1. April"), (date(j, 4, 30), "Tanz in den Mai"),
+        (date(j, 10, 1), "Tag des Kaffees"), (date(j, 11, 11), "Laternelaufen"),
+    ]
+    if j % 4 == 0 and (j % 100 or not j % 400):
+        anlaesse.append((date(j, 2, 29), "Schalttag"))
+    if tag.day == 13 and tag.weekday() == 4:
+        anlaesse.append((tag, "Freitag der 13."))
+    return next((name for wann, name in anlaesse if wann == tag), "")
+
+
+def anlass(tag):
+    """Text neben dem Datum: erst der gesetzliche Feiertag, sonst ein besonderer Tag."""
+    return feiertag(tag) or besonderer_tag(tag)
 
 
 def hole_daten(nur_hamburg=False):
@@ -438,7 +492,7 @@ def main():
         else:
             zeiten = mit_neuversuch(lambda: hole_zeiten(heute))
         sym = (a.thema if a.thema in SAETZE else "Wolke" if a.thema else "Regen") if a.demo else haupt_symbol(daten)
-        fest = (a.feiertag or "") if a.demo else feiertag(jetzt.date())
+        fest = (a.feiertag or "") if a.demo else anlass(jetzt.date())
         satz = satz_fuer(sym, jetzt.date(), fest)
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
