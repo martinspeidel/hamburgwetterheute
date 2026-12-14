@@ -18,7 +18,7 @@ FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 10
 # Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (92, 130)
+WIND_ZAEHLEN = (92, 125)
 FEUCHTE_ZAEHLEN = (72, 114)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
 LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
@@ -36,14 +36,14 @@ WEISS = (0xFF, 0xFF, 0xFF)
 HELL_AB = 165   # Hintergrund heller als das -> dunkelblaue Schrift (positiv), sonst weisse (negativ)
 
 
-WIND_STUFEN = (6, 12, 20, 29, 39)   # km/h: ab hier 2 ... 6 volle Punkte (etwa Beaufort-Stufen)
+WIND_STUFEN = (12, 20, 29, 39)   # km/h: ab hier 2 ... 5 volle Punkte (etwa Beaufort-Stufen)
 
 
 def wind_punkte(wind):
-    """Sechs Punkte: so viele voll dunkelblau wie die Windstaerke, der Rest blass."""
+    """Fuenf Punkte: so viele voll dunkelblau wie die Windstaerke, der Rest blass."""
     voll = 1 + sum(wind >= s for s in WIND_STUFEN)
     navy = (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
-    return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 7)}
+    return {f"punkt{i}": (0xFF000000 if i <= voll else 0x2E000000) | navy for i in range(1, 6)}
 
 
 # Alle Listen-Icons stehen in einer Spalte
