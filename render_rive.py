@@ -74,7 +74,7 @@ SIL_DECKUNG = 0.19
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
 
-HELL_MITTE, HELL_UNTEN = 0.10, 0.35   # dunkle Verlaeufe nach unten aufhellen (Anteil Weiss)
+HELL_MITTE, HELL_KACHELN, HELL_UNTEN = 0.10, 0.13, 0.0   # dunkle Verlaeufe aufhellen (Anteil Weiss): Tabelle, Kacheln, unterer Rand
 
 
 def verlauf(oben, unten, dunkel):
@@ -85,7 +85,8 @@ def verlauf(oben, unten, dunkel):
     heller = lambda c, a: "#%02X%02X%02X" % tuple(round(x + (255 - x) * a) for x in c)
     o, u = teile(oben), teile(unten)
     mitte = [(a + b) / 2 for a, b in zip(o, u)]
-    return f"linear-gradient(#{oben:06X},{heller(mitte, HELL_MITTE)} 55%,{heller(u, HELL_UNTEN)})"
+    kacheln = [a + (b - a) * 0.72 for a, b in zip(o, u)]
+    return f"linear-gradient(#{oben:06X},{heller(mitte, HELL_MITTE)} 55%,{heller(kacheln, HELL_KACHELN)} 72%,{heller(u, HELL_UNTEN)})"
 
 
 def silhouette(farbe):
