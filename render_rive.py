@@ -70,7 +70,7 @@ def tinten(dunkel=False):
 
 
 # Hamburg-Silhouette hinter der Tabelle: liegt zwischen Verlauf und Rive, in der Farbe des Verlaufs, laeuft nach unten aus
-SIL_DECKUNG = 0.28
+SIL_DECKUNG = 0.19
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
 
