@@ -1,6 +1,6 @@
 """Wetter-Effekte als Ebene ueber dem ganzen Bild: Schnee, Regen, Sturmblaetter.
 
-Jede Bewegung dauert genau ein Video (oder eine ganze Zahl von Durchlaeufen), damit das Reel ohne Sprung loopt.
+Jede Bewegung dauert 10 s (oder eine ganze Zahl von Durchlaeufen).
 Feste Startwerte: das gleiche Wetter sieht jeden Tag gleich aus."""
 import random
 
@@ -58,7 +58,7 @@ const sx = document.getElementById('s').getContext('2d');
 const TAU = 2 * Math.PI;
 window.effekt = i => {
   sx.clearRect(0, 0, 1080, 1920);
-  const t = i / D.bilder;
+  const t = i / 600;   // ein Durchlauf = 10 s (das Video ist laenger, das Tempo bleibt)
   for (const [x, y, r, a, weg, amp, phase, versatz] of D.flocken) {
     const u = (t + versatz) % 1, sicht = Math.min(1, u / 0.1, (1 - u) / 0.1);
     sx.fillStyle = 'rgba(255,255,255,' + a * sicht + ')';

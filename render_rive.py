@@ -1,8 +1,8 @@
-"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 10 s, 60 fps).
+"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 13 s, 60 fps).
 
-Die Rive-Datei bringt Layout, Icon-Loops und die Aufbau-Animation (2 s) mit. Nur das Hochzaehlen von
-Wind und Feuchte (inkl. Fuellung des Kreises) wird hier pro Bild gesetzt, mit der gleichen Zeitachse
-wie die Rive-Animation."""
+Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,1 s Schwenk zur
+Uebersicht) und die Aufbau-Animation mit. Hier pro Bild gesetzt werden: die Gradzahl im Vorspann,
+der Zoom der Silhouette sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
 import base64, json, shutil, subprocess, tempfile
 from pathlib import Path
 
@@ -16,12 +16,17 @@ SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4,
               "Nebel": 6, "Mond": 7, "Schneeregen": 8}
 FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
-SEKUNDEN = 10
-# Zeitachse der Aufbau-Animation in Bildern bei 60 fps (muss zu "Intro" in Rive passen)
-WIND_ZAEHLEN = (92, 125)
-FEUCHTE_ZAEHLEN = (72, 114)
+SEKUNDEN = 13
+# Zeitachse in Bildern bei 60 fps. VORSPANN = Laenge von "Warten" in Rive, danach laeuft "Intro"
+VORSPANN = 146
+WIND_ZAEHLEN = (VORSPANN + 132, VORSPANN + 165)
+FEUCHTE_ZAEHLEN = (VORSPANN + 96, VORSPANN + 138)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
-LOOP_START = {"Nord": 10, "Altona": 22, "Mitte": 33, "Eimsbuettel": 44, "Bergedorf": 55, "Wandsbek": 66}
+LOOP_START = {"Nord": 34, **{k: VORSPANN + b for k, b in
+                             (("Altona", 22), ("Mitte", 33), ("Eimsbuettel", 44), ("Bergedorf", 55), ("Wandsbek", 66))}}
+# nur zum Messen der Wortbreiten (gleiche Schrift wie in Rive)
+SCHRIFT = "assets/dmsans_extrabold.ttf"      # Ueberschrift (optische Groesse 14)
+SCHRIFT_GRAD = "assets/dmsans_gradzahl.ttf"   # grosse Gradzahl (optische Groesse 9)
 
 
 TEMP_GROESSE = 64   # Gradzahlen in der Liste
@@ -73,7 +78,7 @@ def tinten(dunkel=False):
 SIL_DECKUNG = 0.16
 SIL_HINTEN = 1.0      # beide Ebenen im selben Ton, damit die Flaeche durchgaengig bleibt; Tiefe entsteht durch das Tempo
 # (Datei, Staerke, Weg in Pixeln ueber das ganze Video: negativ = nach links, Mitte = Grundposition) - hinten zuerst
-SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, -17), ("silhouette_vorne.svg", 1.0, -84))
+SIL_EBENEN = (("silhouette_hinten.svg", SIL_HINTEN, 22), ("silhouette_vorne.svg", 1.0, 110))
 SIL_TIEFER = 0        # Silhouette samt Ausblendung um so viele Pixel nach unten
 SIL_GOLD = 0xE9A93A   # auf dem hellen Sonnen-Verlauf, dessen obere Farbe zu blass waere
 
@@ -101,7 +106,7 @@ def silhouette(farbe):
                                       f'overflow:visible;opacity:{staerke}"', 1)
     maske = f"linear-gradient(#000 {670 + SIL_TIEFER}px,rgba(0,0,0,.9) {1220 + SIL_TIEFER}px,transparent {1620 + SIL_TIEFER}px)"
     return (f'<style>#silhouette svg,#silhouette svg *{{fill:#{farbe:06X}!important}}</style>'
-            f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;'
+            f'<div id="silhouette" style="position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:540px 1215px;'
             f'opacity:{SIL_DECKUNG};-webkit-mask-image:{maske};mask-image:{maske}">{ebenen}</div>')
 
 
@@ -122,14 +127,32 @@ __SIL__
 <script>
 const D = __DATA__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
-window.ready = false; let inst, r;
-r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementById('c'),
+window.ready = false; let inst, r, F = 1;
+// Schwenk vom Vorspann zur Uebersicht (Bild 127 bis 178), gleiche Kurve wie in Rive
+const bez = (x1, y1, x2, y2) => x => {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const v = (p, q, t) => 3 * p * t * (1 - t) * (1 - t) + 3 * q * t * t * (1 - t) + t * t * t;
+  let a = 0, b = 1;
+  for (let i = 0; i < 30; i++) { const t = (a + b) / 2; if (v(x1, x2, t) < x) a = t; else b = t; }
+  return v(y1, y2, (a + b) / 2);
+};
+const schwenk = bez(0.75, 0, 0.15, 1);
+const messer = document.createElement('canvas').getContext('2d');
+const breite = (text, px, abstand = -1, art = 'Messschrift') => { messer.font = '800 ' + px + 'px ' + art; messer.letterSpacing = abstand + 'px'; return messer.measureText(text).width; };
+const schrift = new FontFace('Messschrift', Uint8Array.from(atob("__SCHRIFT__"), c => c.charCodeAt(0)), {weight: '800'});
+const grad = new FontFace('Gradschrift', Uint8Array.from(atob("__GRAD__"), c => c.charCodeAt(0)), {weight: '800'});
+Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schrift); document.fonts.add(grad); r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementById('c'),
   artboard: 'Hamburg_Karte', stateMachine: 'State Machine 1', autoplay: true, autoBind: false,
   onLoad: () => {
     r.resizeDrawingSurfaceToCanvas();
     inst = r.viewModelByName('HamburgWetter').instance();
-    inst.string('datum').value = D.datum;
-    inst.string('satz').value = D.satz;
+    // Ueberschrift: ein Textfeld je Wort (hoechstens 6), damit die Woerter nacheinander erscheinen
+    const w = D.satz.split(' '), teile = w.length > 6 ? [...w.slice(0, 5), w.slice(5).join(' ')] : w;
+    for (let i = 0; i < 6; i++) {
+      inst.string('satzWort' + (i + 1)).value = teile[i] || '';
+      inst.number('satzX' + (i + 1)).value = i && i < teile.length ? breite(teile.slice(0, i).join(' ') + ' ', 58) : 0;
+    }
+    F = Math.min(1.69, 904 / breite(D.satz, 58));   // Vergroesserung im Vorspann, lange Saetze weniger
     for (const [k, v] of Object.entries(D.ereignisse)) inst.string(k).value = v;
     inst.string('feiertag').value = D.feiertag;
     inst.string('sonnenaufgang').value = D.auf;
@@ -141,7 +164,6 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     inst.number('tagGroesse').value = D.tagGroesse;
     inst.number('tagX').value = D.tagX;
     inst.number('tagInnenX').value = D.tagInnenX;
-    inst.string('tagesTemp').value = D.tagesTemp;
     inst.number('iconLinks').value = D.iconLinks;
     inst.number('iconRechts').value = D.iconRechts;
     for (const [k, v] of Object.entries(D.farben)) inst.color(k).value = v;
@@ -154,12 +176,25 @@ r = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementByI
     }
     r.bindViewModelInstance(inst);
     window.ready = true;
-  }});
+  }}); });
 // Ease-out (stark abbremsend): schneller Start, weiches Ende
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
 __EFFEKTE__
 window.zaehl = f => {
-  for (const s of document.querySelectorAll('#silhouette svg')) s.style.transform = `translateX(${(f / D.bilder - 0.5) * s.dataset.weg}px)`;
+  const p = schwenk((f - 127) / 51);
+  inst.string('datum').value = D.datum;   // steht von Anfang an da
+  // Gradzahl zaehlt von 0 hoch bzw. runter: schnell los, dann abbremsen
+  const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (f - 54) / 38)), 2);
+  const jetzt = D.tagesTemp.replace(/([-\u2212])?(\\d+)/g, (m, vz, z) => { const v = Math.round(z * k); return (vz && v ? vz : '') + v; });
+  inst.string('tagesTemp').value = jetzt;
+  // im Vorspann mittig (nach dem Endwert), und der Trennstrich bleibt beim Zaehlen stehen: die Schrift ist
+  // rechtsbuendig, also wandert die rechte Kante mit der Breite von "/ Hoechstwert"
+  const ganz = t => breite(t, 144, -2, 'Gradschrift'), rechts = t => ganz(t.slice(t.indexOf('/')));
+  inst.number('tempDx').value = ((ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 + rechts(jetzt) - rechts(D.tagesTemp)) * (1 - p);
+  inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
+  // Silhouette etwas nach links, damit der Michel am Anfang neben dem Icon steht; beide Ebenen wandern nach rechts, wie der Schwenk
+  document.getElementById('silhouette').style.transform = `translate(${-45 * (1 - p)}px, ${30 * (1 - p)}px) scale(${1 + 0.55 * (1 - p)})`;
+  for (const s of document.querySelectorAll('#silhouette svg')) s.style.transform = `translateX(${(f / D.bilder - 0.5) * s.dataset.weg - 130}px)`;
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
   const e = ease(__FZ0__, __FZ1__, f);
@@ -171,7 +206,7 @@ window.vorlauf = () => {
   for (let i = 0; i < 180; i++) __step(1000 / 60);
   r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0); effekt(0);
 };
-window.bild = (i, ms) => { __step(ms); zaehl(i + 1); effekt(i); };
+window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
 </script></body></html>"""
 
 
@@ -195,9 +230,11 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten.update(effekte.daten(effekte_namen))
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
+    schrift = base64.b64encode((ROOT / SCHRIFT).read_bytes()).decode()
+    grad = base64.b64encode((ROOT / SCHRIFT_GRAD).read_bytes()).decode()
     hg = verlauf(*hintergrund, dunkel)
     sil = silhouette(SIL_GOLD if dunkel else hintergrund[0])
-    html = (HTML.replace("__SIL__", sil).replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv)
+    html = (HTML.replace("__SIL__", sil).replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv).replace("__SCHRIFT__", schrift).replace("__GRAD__", grad)
             .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())
