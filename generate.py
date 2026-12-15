@@ -556,6 +556,8 @@ def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None):
         return ["sternschnuppen"]
     if tmin < 0:
         return ["frost"]
+    if sym in ("Wolke", "Sonne_Wolke"):    # sonst nichts los: grosse, dezente Wolken im Hintergrund, blenden mit dem Schwenk aus
+        return ["wolken"]
     return []
 
 

@@ -271,7 +271,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
              "platz": int(tag_symbol in MIT_ANHAENGSEL)}
     daten.update(effekte.daten(effekte_namen))
     daten["tinte"] = "#0B1A52" if dunkel else "#FFFFFF"
-    kurz = KUERZEN if tag_symbol in ("Sonne", "Wolke", "Sonne_Wolke") and not [x for x in effekte_namen if x != "ruhe"] else 0   # "ruhe" nur fuer Demos
+    kurz = KUERZEN if tag_symbol in ("Sonne", "Wolke", "Sonne_Wolke") and not [x for x in effekte_namen if x not in ("ruhe", "wolken")] else 0   # "ruhe" nur fuer Demos
     daten["kuerzen"], daten["kuerzenAb"] = kurz, KUERZEN_AB
     daten["bilder"] = int(round(sekunden * fps))
     if kurz:    # Icon-Schleife (Sonne pulsiert sonst) erst mit dem Schwenk, nicht im Standbild davor

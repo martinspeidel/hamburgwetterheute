@@ -110,6 +110,11 @@ def nebelbaender():
              round(z.uniform(0.25, 0.6) * (1 if i % 2 else -1), 2), round(z.uniform(0.14, 0.28), 2)] for i in range(9)]
 
 
+def wolkenbild():
+    """[x, y, Radius, Tempo je Bild (+/-), Deckkraft]: zwei sehr grosse, dezente Wolken (Icon-Form), am Bildrand angeschnitten, ziehen langsam"""
+    return [[-150, 420, 460, 0.18, 0.12], [900, 1000, 540, -0.14, 0.1]]
+
+
 def frostkristalle():
     """[x, y, Groesse, Drehung, Startbild]: wachsen von den Raendern ins Bild"""
     return [[40, 60, 190, 0.2, 0], [1040, 50, 220, 0.9, 10], [30, 1880, 230, 0.5, 20], [1050, 1890, 200, 0.1, 6],
@@ -139,6 +144,7 @@ def daten(namen):
             "kf": ["#1A1A1A", "#DD0000", "#FFCE00"] if "einheit" in namen else None,
             "sorte": sorte, "dinge": dinge(sorte) if sorte else [],
             "nebel": nebelbaender() if "nebel" in namen else [],
+            "wolken": wolkenbild() if "wolken" in namen else [],
             "frost": frostkristalle() if "frost" in namen else [],
             "regenbogen": "regenbogen" in namen,
             "moewen": moewen() if "moewen" in namen else [],
@@ -308,6 +314,22 @@ window.effekt = i => {
     sx.rotate(DREH[D.sorte] ? TAU * u * dreh * 2 + phase : Math.sin(TAU * u + phase) * dreh);
     if (D.sorte === 'bluetenblaetter') sx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(TAU * u * 3 + phase)));
     ZE[D.sorte](g, v); sx.restore();
+  }
+  // Wolken im Hintergrund (hinter Icon und Schrift): ziehen langsam, blenden mit dem Beginn des Schwenks langsam aus (100 Bilder). v = Videobild, falls der Schwenk frueher kommt
+  if (D.wolken.length) {
+    if (!window.wk) {
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+      c.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1920px';
+      document.body.insertBefore(c, document.body.firstElementChild); window.wk = c.getContext('2d');
+    }
+    const kz = D.kuerzen || 0, v = i >= (D.kuerzenAb || 0) + kz ? i - kz : i, ende = 247 - kz;   // ende = Beginn des Schwenks
+    const st = Math.min(1, i / 40) * Math.max(0, Math.min(1, 1 - (v - ende) / 100));
+    window.wk.clearRect(0, 0, 1080, 1920);
+    for (const [x0, y, r, vel, a] of D.wolken) {
+      const br = r * 3.2, x = (((x0 + vel * v + br * 0.6) % (1080 + br)) + (1080 + br)) % (1080 + br) - br * 0.6, r2 = r * 0.72, bx = x + 1.05 * r, by = y + 0.3 * r;
+      window.wk.fillStyle = 'rgba(255,255,255,' + a * st + ')'; window.wk.beginPath();   // eine Silhouette aus zwei Kreisen, ein Ton
+      window.wk.moveTo(bx + r2, by); window.wk.arc(bx, by, r2, 0, TAU); window.wk.moveTo(x + r, y); window.wk.arc(x, y, r, 0, TAU); window.wk.fill();
+    }
   }
   // Nebel: flache, runde Schwaden ziehen langsam; nach dem Schwenk schwaecher, damit die Tabelle lesbar bleibt
   if (D.nebel.length) {
