@@ -19,6 +19,11 @@ MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 15.25
 # Zeitachse in Bildern bei 60 fps. VORSPANN = Laenge von "Warten" in Rive, danach laeuft "Intro"
 VORSPANN = 266
+# Ruhiges Wetter (Sonne, Wolke, Sonne/Wolke ohne Effekt): im Standbild vor dem Schwenk werden ab Bild KUERZEN_AB so viele Bilder
+# uebersprungen, der Schwenk kommt frueher; die Gesamtlaenge bleibt (am Ende steht das Bild laenger). Bild 84 bis 246 steht still (Zaehlen fertig, Ueberschrift da).
+KUERZEN_AB = 150
+KUERZEN = 72
+KUERZEN_AUDIO_UEBERBLENDUNG = 0.15   # s
 # Hochzaehlen der grossen Tagestemperatur: erst die linke Zahl, kurze Pause, dann die rechte (Startbild je Zahl)
 ZAEHL_START = (54, 100)
 ZAEHL_DAUER = 38
@@ -189,7 +194,7 @@ window.vorlauf = () => {
   for (let i = 0; i < 180; i++) __step(1000 / 60);
   r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0); effekt(0);
 };
-window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
+window.bild = (i, ms) => { const s = i >= D.kuerzenAb ? D.kuerzen : 0; if (D.kuerzen && i === D.kuerzenAb) __step(ms * D.kuerzen); zaehl(i + 1 + s); __step(ms); effekt(i + s); };
 </script></body></html>"""
 
 
@@ -198,12 +203,12 @@ TICK_DB = -22                            # Spitzenpegel des Zaehl-Ticks in dBFS
 TABELLE_AB = 290                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
 
 
-def tick_bilder(n, tages_temp, wind, feuchte):
+def tick_bilder(n, tages_temp, wind, feuchte, kuerzen=0):
     """Videobilder, in denen sich eine hochzaehlende Zahl aendert. Gleiche Formeln wie window.zaehl."""
     teil = lambda a, b, f: min(1.0, max(0.0, (f - a) / (b - a)))
     rund = lambda x: int(x + 0.5)
     def zahlen(i):
-        f = i + 1       # Bild i zeigt zaehl(i + 1)
+        f = i + 1 + (kuerzen if i >= KUERZEN_AB else 0)       # Bild i zeigt zaehl(i + 1), nach dem Kuerzen entsprechend spaeter
         ks = [1 - (1 - teil(a, a + ZAEHL_DAUER, f)) ** 2 for a in zaehl_start(tages_temp)]
         grad = [rund(int(z) * ks[min(j, 1)]) for j, z in enumerate(re.findall(r"\d+", tages_temp))]
         w = rund(wind * (1 - (1 - teil(*WIND_ZAEHLEN, f)) ** 3))
@@ -231,11 +236,11 @@ def lade_klang(datei, pegel_db):
     return [v * f for v in x]
 
 
-def schreibe_ticks(ziel, bilder, sekunden, fps, tick=None, tabelle=None):
+def schreibe_ticks(ziel, bilder, sekunden, fps, tick=None, tabelle=None, tabelle_ab=TABELLE_AB):
     """Tonspur mit den Zaehl-Ticks und den Klaengen zum Aufbau der Tabelle."""
     spur = array.array("h", bytes(2 * int(sekunden * 48000)))
     for datei, pegel_db, wann in ((tick or ROOT / "assets/ton/tick.wav", TICK_DB, bilder),
-                                  (tabelle or ROOT / "assets/ton/tabelle.wav", None, (TABELLE_AB,))):
+                                  (tabelle or ROOT / "assets/ton/tabelle.wav", None, (tabelle_ab,))):
         klang = lade_klang(datei, pegel_db)
         for bild in wann:
             ab = bild * 48000 // fps
@@ -266,7 +271,11 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
              "platz": int(tag_symbol in MIT_ANHAENGSEL)}
     daten.update(effekte.daten(effekte_namen))
     daten["tinte"] = "#0B1A52" if dunkel else "#FFFFFF"
+    kurz = KUERZEN if tag_symbol in ("Sonne", "Wolke", "Sonne_Wolke") and not [x for x in effekte_namen if x != "ruhe"] else 0   # "ruhe" nur fuer Demos
+    daten["kuerzen"], daten["kuerzenAb"] = kurz, KUERZEN_AB
     daten["bilder"] = int(round(sekunden * fps))
+    if kurz:    # Icon-Schleife (Sonne pulsiert sonst) erst mit dem Schwenk, nicht im Standbild davor
+        daten["start"] = {**daten["start"], "Nord": 247}
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
     schrift = base64.b64encode((ROOT / SCHRIFT).read_bytes()).decode()
     grad = base64.b64encode((ROOT / SCHRIFT_GRAD).read_bytes()).decode()
@@ -279,7 +288,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     page_file.write_text(html, encoding="utf-8")
     bilder = tmp / "bilder"
     bilder.mkdir()
-    n = int(round(sekunden * fps))
+    n = int(round(sekunden * fps))   # Gesamtlaenge bleibt, die gewonnene Zeit steht am Ende
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_context(viewport={"width": 1080, "height": 1920}).new_page()
@@ -299,15 +308,24 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
         pg.screenshot(path=str(mp4.with_suffix(".png")))
         b.close()
     if ton:     # zur Tonspur: ein Tick je hochgezaehlter Zahl, passend zu den Werten des Tages
-        ticks = tick_bilder(n, tages_temp, int(wind), int(feuchte))
-        schreibe_ticks(tmp / "ticks.wav", ticks, n / fps, fps)
+        ticks = tick_bilder(n, tages_temp, int(wind), int(feuchte), kurz)
+        schreibe_ticks(tmp / "ticks.wav", ticks, n / fps, fps, tabelle_ab=TABELLE_AB - kurz)
         print(f"Zaehl-Ticks: {len(ticks)}")
         ton = (*ton, tmp / "ticks.wav")
     spuren = [arg for datei in ton for arg in ("-i", str(datei))]
     mischen = []
     if ton:
-        ein = "".join(f"[{k + 1}:a]" for k in range(len(ton)))
-        mischen = ["-filter_complex", f"{ein}amix=inputs={len(ton)}:duration=longest:normalize=0,alimiter=limit=0.7:level=disabled,apad[ton]",
+        # Schwenk frueher: nur die Tonspuren mit den Swooshes (assets/ton) um dasselbe Stueck kuerzen, kurz ueberblendet; Musik und Atmo bleiben
+        ue, schnitt = KUERZEN_AUDIO_UEBERBLENDUNG, []
+        if kurz:
+            a, b = KUERZEN_AB / fps, (KUERZEN_AB + kurz) / fps
+            for k in range(len(ton) - 1):
+                if Path(ton[k]).parent.name != "ton":    # Musik und Natur-Atmo bleiben unveraendert
+                    continue
+                schnitt.append(f"[{k + 1}:a]atrim=0:{a + ue:.4f},asetpts=PTS-STARTPTS[x{k}];[{k + 1}:a]atrim={b:.4f},asetpts=PTS-STARTPTS[y{k}];"
+                               f"[x{k}][y{k}]acrossfade=d={ue}:c1=tri:c2=tri[c{k}];")
+        ein = "".join(f"[c{k}]" if kurz and k < len(ton) - 1 and Path(ton[k]).parent.name == "ton" else f"[{k + 1}:a]" for k in range(len(ton)))
+        mischen = ["-filter_complex", f"{''.join(schnitt)}{ein}amix=inputs={len(ton)}:duration=longest:normalize=0,alimiter=limit=0.7:level=disabled,apad[ton]",
                    "-map", "0:v", "-map", "[ton]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(bilder / "b_%04d.png"), *spuren,
                     "-vf", "format=yuv420p", "-r", str(fps), "-c:v", "libx264", "-crf", "14", *mischen,
