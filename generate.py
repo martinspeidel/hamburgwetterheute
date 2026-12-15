@@ -552,8 +552,8 @@ ANLASS_EFFEKT = {
 SCHNUPPEN_TAGE = {(1, 3), (4, 22), (8, 12), (10, 21), (11, 17), (12, 14)}   # Quadrantiden, Lyriden, Perseiden, Orioniden, Leoniden, Geminiden
 
 
-def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None, wind=0):
-    """Effekte des Tages: erst der Anlass, dann Wetter (Gewitter, Schnee, Regen, Sturm, Nebel, Regenbogen), sonst
+def effekte_fuer(sym, th, fest, tmin=10, tag=None, wind=0):
+    """Effekte des Tages: erst der Anlass, dann Wetter (Gewitter, Schnee, Regen, Sturm, Nebel), sonst
     Sternschnuppen in klaren Naechten der Meteorstroeme und Frost unter 0 Grad."""
     if fest in ANLASS_EFFEKT:
         return list(ANLASS_EFFEKT[fest])
@@ -562,7 +562,7 @@ def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None, wind=0):
     herbst = bool(tag) and tag.month in (9, 10, 11)     # Regen im Herbststurm: normaler Regen mit Sturmblaettern
     wetter = [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
                               ("sturm", th == "Sturm" and (sym not in ("Regen", "Schnee") or (sym == "Regen" and herbst))),
-                              ("blitz", sym == "Gewitter"), ("nebel", sym == "Nebel"), ("regenbogen", regenbogen)) if an]
+                              ("blitz", sym == "Gewitter"), ("nebel", sym == "Nebel")) if an]
     if wetter:
         # Schnee im Sturm, Regen im Sturm ausser im Herbst: dieselben Tropfen und Flocken, nur schraeger und schneller; keine Blaetter
         return wetter + (["windig"] if (sym == "Schnee" and wind >= SCHNEE_WIND) or (th == "Sturm" and sym == "Regen" and not herbst) else [])
@@ -570,8 +570,6 @@ def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None, wind=0):
         return ["sternschnuppen"]
     if tmin < 0:
         return ["frost"]
-    if sym in ("Wolke", "Sonne_Wolke"):    # sonst nichts los: grosse, dezente Wolken im Hintergrund, blenden mit dem Schwenk aus
-        return ["wolken"]
     return []
 
 
@@ -635,10 +633,7 @@ def main():
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = ("Sturm" if a.sturm else a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         schnee = (a.thema in ("Schnee",)) if a.demo else mitte["schnee"]
-        stunden = [zeiten[h]["symbol"] for h in (6, 12, 16, 20) if h in zeiten]
-        regenbogen = (sym not in ("Regen", "Schneeregen", "Schnee", "Gewitter") and "Regen" in stunden
-                      and any(s in ("Sonne", "Sonne_Wolke") for s in stunden))
-        namen = a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], regenbogen, jetzt.date(), 40 if a.sturm else mitte["wind"])
+        namen = a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], jetzt.date(), 40 if a.sturm else mitte["wind"])
         schneewind = "schnee" in namen and "windig" in namen
         ton = tonspuren(jetzt.date(), th, sym, schneewind)
         bg = "Schnee_wind" if schneewind else f"Sturm_{sym}" if th == "Sturm" and sym == "Regen" else th    # Farbverlauf

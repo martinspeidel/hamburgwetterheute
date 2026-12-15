@@ -148,7 +148,6 @@ def daten(namen):
             "nebel": nebelbaender() if "nebel" in namen else [],
             "wolken": wolkenbild() if "wolken" in namen else [],
             "frost": frostkristalle() if "frost" in namen else [],
-            "regenbogen": "regenbogen" in namen,
             "moewen": moewen() if "moewen" in namen else [],
             "lichter": "lichter" in namen,
             "dampf": "dampf" in namen,
@@ -370,17 +369,6 @@ window.effekt = i => {
       sx.restore();
     }
     sx.globalAlpha = 1;
-  }
-  // Regenbogen: fuenf flache Baender unten im Bild, blendet vor dem Schwenk aus
-  if (D.regenbogen) {
-    const a = Math.min(1, i / 50) * (i > 215 ? Math.max(0, 1 - (i - 215) / 35) : 1);
-    if (a > 0) {
-      sx.globalAlpha = 0.65 * a; sx.lineWidth = 36; sx.lineCap = 'butt';
-      ['#E8594A', '#F4A23A', '#F5D547', '#5BBE7A', '#4C8DE0'].forEach((c, b) => {
-        sx.strokeStyle = c; sx.beginPath(); sx.arc(540, 2150, 700 - b * 36, Math.PI, TAU); sx.stroke();
-      });
-      sx.globalAlpha = 1;
-    }
   }
   // Moewen: weisse Fluegelschlaege ziehen durchs Bild
   for (const [y, x0, v, s, ph, dir] of D.moewen) {
