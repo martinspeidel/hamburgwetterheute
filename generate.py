@@ -478,6 +478,16 @@ def tonspuren(tag):
     return tuple(spuren)
 
 
+def effekte_fuer(sym, th, fest):
+    """Effekte des Tages: ein besonderer Tag geht vor dem Wetter, es laeuft nie beides."""
+    if fest in ("Silvester", "Neujahr", "Nikolaus"):
+        return [{"Silvester": "feuerwerk", "Neujahr": "konfetti", "Nikolaus": "sterne"}[fest]]
+    if fest.endswith(". Advent"):
+        return ["kerzen" + fest[0]]
+    return [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"), ("sturm", th == "Sturm"),
+                            ("blitz", sym == "Gewitter")) if an]
+
+
 def haupt_symbol(daten):
     from collections import Counter
     return Counter(d["symbol"] for d in daten).most_common(1)[0][0]
@@ -549,8 +559,7 @@ def main():
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
-                    effekte_namen=[n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
-                                                                   ("sturm", th == "Sturm")) if an])
+                    effekte_namen=effekte_fuer(sym, th, fest))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

@@ -1,6 +1,6 @@
-"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 14 s, 60 fps).
+"""Spielt assets/hamburg.riv im Browser ab und nimmt daraus ein MP4 auf (1080x1920, 15,25 s, 60 fps).
 
-Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 2,9 s Schwenk zur
+Die Rive-Datei bringt Layout, Icon-Loops, den Vorspann (Icon und Temperatur gross, ab 4,1 s Schwenk zur
 Uebersicht) und die Aufbau-Animation mit. Hier pro Bild gesetzt werden: die Gradzahl im Vorspann,
 sowie das Hochzaehlen von Wind und Feuchte, mit der gleichen Zeitachse wie Rive."""
 import array, base64, json, re, shutil, subprocess, tempfile, wave
@@ -16,9 +16,18 @@ SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4,
               "Nebel": 6, "Mond": 7, "Schneeregen": 8}
 FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
-SEKUNDEN = 14
+SEKUNDEN = 15.25
 # Zeitachse in Bildern bei 60 fps. VORSPANN = Laenge von "Warten" in Rive, danach laeuft "Intro"
-VORSPANN = 191
+VORSPANN = 266
+# Hochzaehlen der grossen Tagestemperatur: erst die linke Zahl, kurze Pause, dann die rechte (Startbild je Zahl)
+ZAEHL_START = (54, 100)
+ZAEHL_DAUER = 38
+
+
+def zaehl_start(tages_temp):
+    """Startbilder der linken und rechten Zahl; steht links 0, zaehlt nur die rechte, und zwar gleich ab dem ersten Start."""
+    zahlen = re.findall(r"\d+", tages_temp)
+    return (ZAEHL_START[0],) * 2 if zahlen and int(zahlen[0]) == 0 else ZAEHL_START
 WIND_ZAEHLEN = (VORSPANN + 147, VORSPANN + 180)    # startet nach einer kurzen Pause hinter dem Niederschlag
 FEUCHTE_ZAEHLEN = (VORSPANN + 96, VORSPANN + 138)
 # Start der Icon-Loops in Bildern (60 fps): zusammen mit dem Einblenden des Icons (wie in "Intro"), dadurch versetzt
@@ -89,11 +98,12 @@ window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
 <canvas id="c" width="1080" height="1920" style="position:relative;width:1080px;height:1920px"></canvas>
 <canvas id="s" width="1080" height="1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"></canvas>
+<div id="b" style="position:absolute;left:0;top:0;width:1080px;height:1920px;background:#fff;mix-blend-mode:difference;opacity:0"></div>
 <script>
 const D = __DATA__;
 const bytes = Uint8Array.from(atob("__RIV__"), c => c.charCodeAt(0));
 window.ready = false; let inst, r, F = 1;
-// Schwenk vom Vorspann zur Uebersicht (Bild 172 bis 223), gleiche Kurve wie in Rive
+// Schwenk vom Vorspann zur Uebersicht (Bild 247 bis 298), gleiche Kurve wie in Rive
 const bez = (x1, y1, x2, y2) => x => {
   if (x <= 0) return 0; if (x >= 1) return 1;
   const v = (p, q, t) => 3 * p * t * (1 - t) * (1 - t) + 3 * q * t * t * (1 - t) + t * t * t;
@@ -154,13 +164,14 @@ const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
   const i = POP.findIndex(p => p[0] >= f), [a, va] = POP[i - 1], [b, vb] = POP[i]; return va + (vb - va) * (f - a) / (b - a); };
 window.zaehl = f => {
   inst.viewModel('Nord').number('hintenGroesse').value = f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0);
-  const p = schwenk((f - 172) / 51);
+  const p = schwenk((f - 247) / 51);
   inst.string('datum').value = D.datum;   // steht von Anfang an da
   inst.number('tagY').value = -400 - 50 * D.platz * (1 - p);
   inst.number('tempDy').value = 40 * D.platz * (1 - p);
   // Gradzahl zaehlt von 0 hoch bzw. runter: schnell los, dann abbremsen
-  const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (f - 54) / 38)), 2);
-  const jetzt = D.tagesTemp.replace(/([-\u2212])?(\\d+)/g, (m, vz, z) => { const v = Math.round(z * k); return (vz && v ? vz : '') + v; });
+  const kz = a => 1 - Math.pow(1 - Math.min(1, Math.max(0, (f - a) / __ZD__)), 2);
+  let nr = 0;
+  const jetzt = D.tagesTemp.replace(/([-\u2212])?(\\d+)/g, (m, vz, z) => { const v = Math.round(z * kz([__ZS__][Math.min(nr++, 1)])); return (vz && v ? vz : '') + v; });
   inst.string('tagesTemp').value = jetzt;
   // im Vorspann mittig (nach dem Endwert), und der Trennstrich bleibt beim Zaehlen stehen: die Schrift ist
   // rechtsbuendig, also wandert die rechte Kante mit der Breite von "/ Hoechstwert"
@@ -184,7 +195,7 @@ window.bild = (i, ms) => { zaehl(i + 1); __step(ms); effekt(i); };
 
 TICK_ABSTAND = 3        # Bilder: hoechstens 20 Ticks pro Sekunde
 TICK_DB = -22                            # Spitzenpegel des Zaehl-Ticks in dBFS
-TABELLE_AB = 215                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
+TABELLE_AB = 290                         # Videobild der ersten Tabellenzeile; tabelle.wav enthaelt alle fuenf
 
 
 def tick_bilder(n, tages_temp, wind, feuchte):
@@ -193,8 +204,8 @@ def tick_bilder(n, tages_temp, wind, feuchte):
     rund = lambda x: int(x + 0.5)
     def zahlen(i):
         f = i + 1       # Bild i zeigt zaehl(i + 1)
-        k = 1 - (1 - teil(54, 92, f)) ** 2
-        grad = [rund(int(z) * k) for z in re.findall(r"\d+", tages_temp)]
+        ks = [1 - (1 - teil(a, a + ZAEHL_DAUER, f)) ** 2 for a in zaehl_start(tages_temp)]
+        grad = [rund(int(z) * ks[min(j, 1)]) for j, z in enumerate(re.findall(r"\d+", tages_temp))]
         w = rund(wind * (1 - (1 - teil(*WIND_ZAEHLEN, f)) ** 3))
         r = rund(feuchte * (1 - (1 - teil(*FEUCHTE_ZAEHLEN, f)) ** 3))
         return grad + [w, r]
@@ -260,7 +271,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     grad = base64.b64encode((ROOT / SCHRIFT_GRAD).read_bytes()).decode()
     hg = "linear-gradient(#%06X,#%06X)" % hintergrund
     html = (HTML.replace("__HG__", hg).replace("__EFFEKTE__", effekte.JS).replace("__DATA__", json.dumps(daten, ensure_ascii=False)).replace("__RIV__", riv).replace("__SCHRIFT__", schrift).replace("__GRAD__", grad)
-            .replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
+            .replace("__ZD__", str(ZAEHL_DAUER)).replace("__ZS__", ", ".join(map(str, zaehl_start(tages_temp)))).replace("__WZ0__", str(WIND_ZAEHLEN[0])).replace("__WZ1__", str(WIND_ZAEHLEN[1]))
             .replace("__FZ0__", str(FEUCHTE_ZAEHLEN[0])).replace("__FZ1__", str(FEUCHTE_ZAEHLEN[1])))
     tmp = Path(tempfile.mkdtemp())
     page_file = tmp / "rive.html"
