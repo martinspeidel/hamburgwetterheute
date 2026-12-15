@@ -553,25 +553,18 @@ def haupt_symbol(daten):
 
 
 def baue_caption(daten, jetzt):
-    """Regelbasierte Caption aus den Wetterdaten (keine KI, keine Token)."""
+    """Regelbasierte Caption aus den Wetterdaten (keine KI, keine Token); viel Abwechslung, siehe captions.py."""
     from collections import Counter
+    import captions
     haeufigstes = Counter(d["symbol"] for d in daten).most_common(1)[0][0]
-    kopf, satz = TEXTE.get(haeufigstes, ("Das Wetter heute", ""))
     hh = next(d for d in daten if d["name"] == "HAMBURG")
     warm = max(daten, key=lambda d: d["tmax"])
-    kalt = min(daten, key=lambda d: d["tmin"])
-    tag = WOCHENTAGE[jetzt.weekday()].capitalize()
-    monat = MONATE[jetzt.month - 1].capitalize()
-    zeilen = [
-        f"{kopf}",
-        f"{tag}, {jetzt.day}. {monat}: In Hamburg {fmt(hh['tmin'])} bis {fmt(hh['tmax'])}.",
-        satz,
-    ]
-    if warm["tmax"] - kalt["tmax"] >= 1.5:
-        zeilen.append(f"Am mildesten: {warm['name'].capitalize()} mit {fmt(warm['tmax'])}.")
-    zeilen += ["", "Tief / Hoch in °C", "Quelle: Deutscher Wetterdienst (DWD)",
-               "", "#hamburg #hamburgwetter #wetter #wetterheute #moin #hamburgliebe #norddeutschland"]
-    return "\n".join(zeilen)
+    kalt = min(daten, key=lambda d: d["tmax"])
+    auf, unter = sonnenzeiten(jetzt.date())
+    return captions.baue(
+        haeufigstes, hh["tmin"], hh["tmax"], fmt(hh["tmin"]), fmt(hh["tmax"]), hh.get("wind") or 0, hh.get("feuchte") or 0,
+        warm["name"] if warm["tmax"] - kalt["tmax"] >= 1.5 else None, fmt(warm["tmax"]), kalt["name"],
+        jetzt.weekday(), jetzt.day, MONATE[jetzt.month - 1].capitalize(), jetzt.date().toordinal(), anlass(jetzt.date()), auf, unter)
 
 
 def main():
