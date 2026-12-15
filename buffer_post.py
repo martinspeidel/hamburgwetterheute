@@ -54,7 +54,7 @@ def main():
     # Persoenliche Instagram-Profile koennen nur Erinnerungen ("notification"), kein Auto-Posting
     art = "notification" if kanal.get("type") == "profile" else "automatic"
 
-    video_url = f"https://raw.githubusercontent.com/{REPO}/main/public/latest.mp4"
+    video_url = os.environ.get("VIDEO_URL") or f"https://raw.githubusercontent.com/{REPO}/main/public/latest.mp4"
     caption = open("out/caption.txt", encoding="utf-8").read()
 
     status, a = http(UPLOADS, {"url": video_url, "metadata": {"name": "wetter.mp4", "organizationId": org}},

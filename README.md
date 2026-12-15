@@ -1,7 +1,7 @@
 # Hamburg Wetter – tägliches Reel
 
 Jeden Morgen um ca. 6:30 Uhr holt GitHub Actions das Wetter (Deutscher Wetterdienst, über Bright Sky), prüft es,
-spielt `assets/hamburg.riv` (die Rive-Datei, mit allen Animationen) im Browser ab, setzt Symbole, Temperaturen und Datum und nimmt daraus ein Reel auf (1080x1920, ca. 6 s) und legt es unter `public/latest.mp4` ab.
+spielt `assets/hamburg.riv` (die Rive-Datei, mit allen Animationen) im Browser ab, setzt Symbole, Temperaturen und Datum und nimmt daraus ein Reel auf (1080x1920, ca. 6 s) und legt es im Zweig `video` ab (ein einziger Commit, jeden Tag ueberschrieben, Datei `wetter-JJJJ-MM-TT.mp4`); das Hauptrepository waechst dadurch nicht.
 Um 8:00 Uhr kommt eine Push-Nachricht aufs Handy (ntfy) zur Freigabe.
 
 ## Einrichten (einmalig)

@@ -59,19 +59,28 @@ jobs:
         if: steps.zeit.outputs.go == 'true'
         run: python generate.py
 
-      - name: Video im Repository ablegen
+      - name: Video im Zweig "video" ablegen (ein einziger Commit, wird jeden Tag ueberschrieben)
         if: steps.zeit.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p public
-          cp out/wetter.mp4 public/latest.mp4
-          cp out/wetter.png public/latest.png
-          cp out/caption.txt public/latest.txt
+          # Eigener Zweig ohne Verlauf: das Hauptrepository waechst nicht mit jedem Video.
+          # Die Datei bekommt jeden Tag einen neuen Namen, so liefert der GitHub-Zwischenspeicher nie das Video von gestern.
+          HEUTE=$(TZ=Europe/Berlin date +%F)
+          DATEI="wetter-$HEUTE.mp4"
+          VIDEO_DIR=$(mktemp -d)
+          cp out/wetter.mp4 "$VIDEO_DIR/$DATEI"
+          cp out/wetter.png "$VIDEO_DIR/latest.png"
+          cp out/caption.txt "$VIDEO_DIR/latest.txt"
+          cd "$VIDEO_DIR"
+          git init -q -b video
           git config user.name "wetter-bot"
           git config user.email "wetter-bot@users.noreply.github.com"
-          git add public
-          git commit -m "Wetter $(TZ=Europe/Berlin date +%F)" || true
-          git pull --rebase origin main
-          git push
+          git add .
+          git commit -q -m "Wetter $HEUTE"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin video
+          echo "VIDEO_URL=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/video/$DATEI" >> "$GITHUB_ENV"
 
       - name: Reel und Story bei Buffer einplanen (Instagram)
         if: steps.zeit.outputs.go == 'true'
