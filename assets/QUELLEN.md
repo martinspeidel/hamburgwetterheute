@@ -10,7 +10,7 @@
   Sonate 4 "Come Spring With Me Winter Ballerina": https://archive.org/details/4-peterbillelarsen-sonatas
 
 ## Neu: Atmo und Musik (alle CC0)
-- assets/atmo/regen*.m4a: szegvari, freesound Nr. 521244; wind*: TRP, Nr. 577334; voegel*: cynthia_1968, Nr. 578150 (jeweils auf 15,25 s verlaengert)
+- assets/atmo/regen*.m4a: szegvari, freesound Nr. 521244; wind*: TRP, Nr. 577334; sturmwind*: DBlover, Nr. 405601 (CC0, Ausschnitt 40 s bis 55 s, drei Pegel); voegel*: cynthia_1968, Nr. 578150 (jeweils auf 15,25 s verlaengert)
 - assets/atmo/zirpen*.m4a: parret, "Night Ambience", freesound Nr. 481883, https://freesound.org/s/481883/
 - assets/atmo/schellen.m4a: soundstack, "Sleigh bells 90 bpm loop", freesound Nr. 255104, https://freesound.org/s/255104/
 - assets/musik/weihnacht_wintery.m4a: Emma_MA, "Wintery loop", https://opengameart.org/content/wintery-loop

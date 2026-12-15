@@ -5,7 +5,7 @@ Feste Startwerte: das gleiche Wetter sieht jeden Tag gleich aus."""
 import random
 
 
-def schneeflocken(anzahl=42):
+def schneeflocken(anzahl=42, wind=0):
     """[x, y_start, radius, deckkraft, fallweg je Video, pendelweite, phase, versatz]
     Tiefe: nah = gross, schnell, deckend; fern = klein, langsam, blass."""
     z = random.Random(12)
@@ -14,19 +14,19 @@ def schneeflocken(anzahl=42):
         tiefe = z.random() ** 1.7                            # 0 = fern (viele), 1 = nah (wenige)
         r = 2.5 + 13 * tiefe
         weg = 550 + 2600 * tiefe                             # 55 bis 315 Pixel je Sekunde
-        flocken.append([round(z.uniform(0, 1080)), round((i + z.random()) * 1920 / anzahl - weg / 2), round(r, 1),
+        flocken.append([round(z.uniform(0, 1080 + wind * weg)), round((i + z.random()) * 1920 / anzahl - weg / 2), round(r, 1),
                         round(0.3 + 0.7 * tiefe ** 0.6, 2), round(weg), round(4 + 16 * tiefe),
                         round(z.uniform(0, 6.28), 2), round(z.random(), 3)])
     return flocken
 
 
-def regentropfen(anzahl=40):
+def regentropfen(anzahl=40, breite=1250):
     """[x, y_start, laenge, breite, deckkraft, durchlaeufe]"""
     z = random.Random(7)
     tropfen = []
     for i in range(anzahl):
         tiefe = z.random() ** 1.5
-        tropfen.append([round(z.uniform(0, 1250)), round((i + z.random()) * 2000 / anzahl), round(18 + 50 * tiefe),
+        tropfen.append([round(z.uniform(0, breite)), round((i + z.random()) * 2000 / anzahl), round(18 + 50 * tiefe),
                         round(1.5 + 3 * tiefe, 1), round(0.2 + 0.5 * tiefe, 2), 5 + round(4 * tiefe)])
     z.shuffle(tropfen)
     return tropfen
@@ -135,8 +135,10 @@ def sternschnuppen():
 def daten(namen):
     kerzen = next((int(n[6:]) for n in namen if n.startswith("kerzen")), 0)
     sorte = next((n for n in namen if n in SORTEN), "")
-    return {"flocken": schneeflocken() if "schnee" in namen else [],
-            "tropfen": regentropfen() if "regen" in namen else [],
+    windig = "windig" in namen      # Regen oder Schnee im Sturm: schraeger, schneller, dichter (ohne Sturmblaetter)
+    return {"windig": windig,
+            "flocken": schneeflocken(90, 0.55) if windig and "schnee" in namen else schneeflocken() if "schnee" in namen else [],
+            "tropfen": regentropfen(70, 2300) if windig and "regen" in namen else regentropfen() if "regen" in namen else [],
             "blaetter": blaetter() if "sturm" in namen else [],
             "blitze": blitzfolgen() if "blitz" in namen else [],
             "raketen": raketen() if "feuerwerk" in namen else [],
@@ -163,16 +165,25 @@ const TAU = 2 * Math.PI;
 window.effekt = i => {
   sx.clearRect(0, 0, 1080, 1920);
   const t = i / 600;   // ein Durchlauf = 10 s (das Video ist laenger, das Tempo bleibt)
+  const WT = D.windig ? 1.8 : 1, SCHRAEG = D.windig ? 0.55 : 0.12;   // Sturm: schneller und schraeger
   for (const [x, y, r, a, weg, amp, phase, versatz] of D.flocken) {
-    const u = (t + versatz) % 1, sicht = Math.min(1, u / 0.1, (1 - u) / 0.1);
+    // Sturm: nahe Flocken sind bis zu 4,5-mal so schnell, alle fliegen schraeg; manche schwingen dazu in weiten Boegen aus
+    const ff = D.windig ? 1.3 + 3.2 * Math.max(0, (weg - 550) / 2600) : 1;
+    const u = (t * ff + versatz) % 1, sicht = Math.min(1, u / 0.1, (1 - u) / 0.1);
+    const fr = v => v - Math.floor(v);
+    const wirbel = D.windig && fr(phase * 3.7) < 0.35;                 // etwa jede dritte wirbelt
+    const WA = 90 + 150 * fr(versatz * 13.1), WK = 0.7 + 1.1 * fr(phase * 7.3);   // weite, ruhige Bogen: ein bis zwei Schwuenge je Flocke
+    const pos = w => [x + amp * Math.sin(TAU * w + phase) - (D.windig ? 0.55 * weg * w : 0) + (wirbel ? WA * Math.sin(TAU * WK * w + phase) : 0),
+                      y + weg * w + (wirbel ? 0.45 * WA * Math.cos(TAU * WK * w + phase) : 0)];
+    const [fx, fy] = pos(u);
     sx.fillStyle = 'rgba(255,255,255,' + a * sicht + ')';
-    sx.beginPath(); sx.arc(x + amp * Math.sin(TAU * u + phase), y + weg * u, r, 0, TAU); sx.fill();
+    sx.beginPath(); sx.arc(fx, fy, r, 0, TAU); sx.fill();
   }
   sx.lineCap = 'round';
   for (const [x, y, l, b, a, k] of D.tropfen) {
-    const py = (y + k * 2000 * t) % 2000 - 40, px = x - py * 0.12;
+    const py = (y + k * 2000 * t * WT) % 2000 - 40, px = x - py * SCHRAEG;
     sx.strokeStyle = 'rgba(255,255,255,' + a + ')'; sx.lineWidth = b;
-    sx.beginPath(); sx.moveTo(px, py); sx.lineTo(px - l * 0.12, py + l); sx.stroke();
+    sx.beginPath(); sx.moveTo(px, py); sx.lineTo(px - l * SCHRAEG, py + l); sx.stroke();
   }
   for (const [x, y, g, k, hub, huebe, dreh, phase, farbe, kurve, kurven] of D.blaetter) {
     const w = TAU * kurven * t + phase;
@@ -315,7 +326,7 @@ window.effekt = i => {
     if (D.sorte === 'bluetenblaetter') sx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(TAU * u * 3 + phase)));
     ZE[D.sorte](g, v); sx.restore();
   }
-  // Wolken im Hintergrund (hinter Icon und Schrift): ziehen langsam, blenden mit dem Beginn des Schwenks langsam aus (100 Bilder). v = Videobild, falls der Schwenk frueher kommt
+  // Wolken im Hintergrund (hinter Icon und Schrift): ziehen langsam, blenden 28 Bilder vor dem Schwenk aus, in 55 Bildern. v = Videobild, falls der Schwenk frueher kommt
   if (D.wolken.length) {
     if (!window.wk) {
       const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
@@ -323,7 +334,7 @@ window.effekt = i => {
       document.body.insertBefore(c, document.body.firstElementChild); window.wk = c.getContext('2d');
     }
     const kz = D.kuerzen || 0, v = i >= (D.kuerzenAb || 0) + kz ? i - kz : i, ende = 247 - kz;   // ende = Beginn des Schwenks
-    const st = Math.min(1, i / 40) * Math.max(0, Math.min(1, 1 - (v - ende) / 100));
+    const st = Math.min(1, i / 40) * Math.max(0, Math.min(1, 1 - (v - (ende - 28)) / 55));
     window.wk.clearRect(0, 0, 1080, 1920);
     for (const [x0, y, r, vel, a] of D.wolken) {
       const br = r * 3.2, x = (((x0 + vel * v + br * 0.6) % (1080 + br)) + (1080 + br)) % (1080 + br) - br * 0.6, r2 = r * 0.72, bx = x + 1.05 * r, by = y + 0.3 * r;

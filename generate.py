@@ -428,6 +428,8 @@ THEMEN = {
     "Nebel": (0x74818B, 0xBFC5C6, False),
     "Gewitter": (0x2B2A4A, 0xB9B2D6, False),
     "Sturm": (0x1F4E5A, 0xA9C9CC, False),
+    "Sturm_Regen": (0x304B58, 0xB1C4CB, False),     # Regen im Sturm: einen Tick grauer als der gruene Sturm
+    "Schnee_wind": (0x7C8798, 0xCCD1D9, False),     # windiger Schnee (ab SCHNEE_WIND km/h): hell, grau-weiss, die Sicht ist eingeschraenkt
     "Frost": (0x2A6A9E, 0xA6CBE6, False),
     "Hitze": (0xE4572E, 0xFFD8A8, False),
 }
@@ -454,6 +456,9 @@ def verlauf_farben(zeiten, sym="gemischt"):
     def mische(t):
         return 0xFF000000 | sum(round(((oben >> sh) & 255) * (1 - t) + ((unten >> sh) & 255) * t) << sh for sh in (16, 8, 0))
     return {f"farbe{h}": mische(t) for h, t in stufe.items()}
+
+
+SCHNEE_WIND = 16   # km/h Tagesmittel (zwischen zweitem und drittem Windpunkt): ab hier windiger Schnee mit hellem Hintergrund und Sturmwind
 
 
 SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel "Hamburg"
@@ -501,7 +506,7 @@ def natur_atmo(jahreszeit, th, tag=None, mit_musik=False):
     return "voegel" if jahreszeit in ("fruehling", "sommer") else "wind"
 
 
-def tonspuren(tag, th=None):
+def tonspuren(tag, th=None, sym=None, schneewind=False):
     """Fassung und Stueck fuer einen Tag: je drei Tage jede Fassung einmal, in zufaelliger Reihenfolge.
     In den Fassungen mit Atmo kommt abwechselnd die eigene Hafen-Tonspur oder die Atmo zu Wetter und Jahreszeit
     (assets/atmo). Aus dem Datum berechnet, damit ein zweiter Lauf am selben Tag denselben Ton ergibt."""
@@ -511,7 +516,13 @@ def tonspuren(tag, th=None):
     fassung = fassungen[stelle]
     jahreszeit = ("winter", "fruehling", "sommer", "herbst")[tag.month % 12 // 3]
     spuren = [ROOT / "assets/ton" / BETT[fassung]]
-    if fassung != "musik" and th is not None and random.Random(tag.toordinal() * 7 + 1).random() < 2 / 3:
+    if th == "Sturm" and sym == "Regen" and fassung != "musik":
+        # Regen im Sturm (mit und ohne Laub): nur Regen-Atmo, keine Hafen-Tonspur und kein Sturmwind darunter; Swooshes bleiben
+        spuren = [ROOT / "assets/ton/swooshes.m4a", ROOT / "assets/atmo" / ("regen_leise.m4a" if fassung == "beides" else "regen.m4a")]
+    elif schneewind and fassung != "musik":
+        # windiger Schnee (ab 20 km/h): echter Sturmwind statt der ruhigen Wind-Atmo
+        spuren = [ROOT / "assets/ton/swooshes.m4a", ROOT / "assets/atmo" / ("sturmwind_leise.m4a" if fassung == "beides" else "sturmwind.m4a")]
+    elif fassung != "musik" and th is not None and random.Random(tag.toordinal() * 7 + 1).random() < 2 / 3:
         # Swooshes bleiben, das Meer der eigenen Tonspur wird durch die Natur-Atmo ersetzt
         spuren = [ROOT / "assets/ton/swooshes.m4a",
                   ROOT / "assets/atmo" / (natur_atmo(jahreszeit, th, tag, fassung == "beides") + ("_leise" if fassung == "beides" else "") + ".m4a")]
@@ -541,17 +552,20 @@ ANLASS_EFFEKT = {
 SCHNUPPEN_TAGE = {(1, 3), (4, 22), (8, 12), (10, 21), (11, 17), (12, 14)}   # Quadrantiden, Lyriden, Perseiden, Orioniden, Leoniden, Geminiden
 
 
-def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None):
+def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None, wind=0):
     """Effekte des Tages: erst der Anlass, dann Wetter (Gewitter, Schnee, Regen, Sturm, Nebel, Regenbogen), sonst
     Sternschnuppen in klaren Naechten der Meteorstroeme und Frost unter 0 Grad."""
     if fest in ANLASS_EFFEKT:
         return list(ANLASS_EFFEKT[fest])
     if fest.endswith(". Advent"):
         return ["kerzen" + fest[0]]
-    wetter = [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"), ("sturm", th == "Sturm"),
+    herbst = bool(tag) and tag.month in (9, 10, 11)     # Regen im Herbststurm: normaler Regen mit Sturmblaettern
+    wetter = [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
+                              ("sturm", th == "Sturm" and (sym not in ("Regen", "Schnee") or (sym == "Regen" and herbst))),
                               ("blitz", sym == "Gewitter"), ("nebel", sym == "Nebel"), ("regenbogen", regenbogen)) if an]
     if wetter:
-        return wetter
+        # Schnee im Sturm, Regen im Sturm ausser im Herbst: dieselben Tropfen und Flocken, nur schraeger und schneller; keine Blaetter
+        return wetter + (["windig"] if (sym == "Schnee" and wind >= SCHNEE_WIND) or (th == "Sturm" and sym == "Regen" and not herbst) else [])
     if tag and (tag.month, tag.day) in SCHNUPPEN_TAGE and sym in ("Sonne", "Sonne_Wolke"):
         return ["sternschnuppen"]
     if tmin < 0:
@@ -587,6 +601,7 @@ def main():
     ap.add_argument("--thema", help="nur mit --demo: Symbolname des Tageswetters")
     ap.add_argument("--feiertag", help="nur mit --demo: Text der zweiten Datumszeile")
     ap.add_argument("--effekt", help="nur mit --demo: Effekte, durch Komma getrennt (zum Beispiel nebel oder uhr+)")
+    ap.add_argument("--sturm", action="store_true", help="nur mit --demo: Thema Sturm zum Symbol (zum Beispiel --thema Regen --sturm)")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -618,18 +633,21 @@ def main():
         satz = satz_fuer(sym, jetzt.date(), fest)
         auf, unter = sonnenzeiten(jetzt.date())
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
-        th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
+        th = ("Sturm" if a.sturm else a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         schnee = (a.thema in ("Schnee",)) if a.demo else mitte["schnee"]
         stunden = [zeiten[h]["symbol"] for h in (6, 12, 16, 20) if h in zeiten]
         regenbogen = (sym not in ("Regen", "Schneeregen", "Schnee", "Gewitter") and "Regen" in stunden
                       and any(s in ("Sonne", "Sonne_Wolke") for s in stunden))
-        ton = tonspuren(jetzt.date(), th)
+        namen = a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], regenbogen, jetzt.date(), 40 if a.sturm else mitte["wind"])
+        schneewind = "schnee" in namen and "windig" in namen
+        ton = tonspuren(jetzt.date(), th, sym, schneewind)
+        bg = "Schnee_wind" if schneewind else f"Sturm_{sym}" if th == "Sturm" and sym == "Regen" else th    # Farbverlauf
         print("Ton:", " ".join(t.name for t in ton))
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, bg), dunkel=thema(bg)[2], feiertag=fest, zahl_weiss=not thema(bg)[2], hintergrund=thema(bg)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
-                    effekte_namen=(a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], regenbogen, jetzt.date())))
+                    effekte_namen=namen)
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
