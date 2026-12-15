@@ -170,12 +170,13 @@ const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
 // Wolkenkugeln gleiten wie in der Referenz langsam nach rechts und bremsen ab (nur das grosse Icon, Sonne bleibt stehen).
 // Referenz: Mittelpunkt der weissen Kugel in Pixeln je Referenzbild (Pixel/Einheit = 5.46); unser Zeitstrahl liegt 22 Bilder spaeter.
 const REF = [[12,417.3],[48,429.5],[54,431.5],[60,433],[66,435],[72,437],[78,439],[84,441],[90,442.5],[96,444.5],[102,446.5],[108,448],[114,450],[120,451.5],[126,453.5],[132,455],[138,456.5],[144,458.5],[150,460],[156,461.5],[162,463],[168,464.5],[174,466],[180,467.5],[186,468.5],[192,470],[198,471],[204,472.5],[210,473.5],[216,474.5],[222,475.5],[228,476],[234,477],[240,477.5],[246,478.5],[252,478.5]];
-const GLEIT_FAKTOR = 0.7;   // Strecke im Verhaeltnis zur Referenz
+const GLEIT_FAKTOR = 0.4;   // Strecke im Verhaeltnis zur Referenz
+const GLEIT_LINKS = 2;   // Wolke sitzt insgesamt etwas weiter links (Einheiten, ca. 5.5 px je Einheit); beim Schwenk wieder auf 0
 const gleit = f => { const r = f - 22; if (r >= 252) return 0; if (r <= 12) return (478.5 - 417.3) / 5.46;
   const i = REF.findIndex(p => p[0] >= r), [a, ca] = REF[i - 1], [b, cb] = REF[i];
   return (478.5 - (ca + (cb - ca) * (r - a) / (b - a))) / 5.46; };
 window.zaehl = f => {
-  if (D.gleiten) { const n = inst.viewModel('Nord'); const g = GLEIT_FAKTOR * gleit(f); n.number('parallaxVorne').value = -g; n.number('parallaxHinten').value = -g / 3; }
+  if (D.gleiten) { const n = inst.viewModel('Nord'); const g = GLEIT_FAKTOR * gleit(f), l = GLEIT_LINKS * (1 - schwenk((f - 247) / 51)); n.number('parallaxVorne').value = -g - l; n.number('parallaxHinten').value = -g / 10 - l; }
   inst.viewModel('Nord').number('hintenGroesse').value = f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0);
   const p = schwenk((f - 247) / 51);
   inst.string('datum').value = D.datum;   // steht von Anfang an da
