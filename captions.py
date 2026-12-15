@@ -137,6 +137,35 @@ CTA = [
     "Euer Tipp für das Wetter heute? 👇", "Täglich neu, jeden Morgen um dieselbe Zeit ⏰", "Moin und einen guten Tag euch allen!",
 ]
 
+CTA_WETTER = {
+    "Sonne": ["Wo genießt du heute die Sonne? 👇", "Welcher Platz in Hamburg ist bei Sonne dein liebster? 👇", "Wie war dein Weg zur Arbeit? Sonnenbrille dabei? 👇",
+              "Draußen Mittag essen oder Spaziergang an der Alster? 👇"],
+    "Sonne_Wolke": ["Sonne oder Wolken: Was bekommt ihr gerade bei euch ab? 👇", "Wie war dein Weg zur Arbeit? Jacke an oder aus? 👇",
+                    "Zwiebellook oder nur Jacke? Verrate es uns 👇"],
+    "Wolke": ["Wie war dein Weg zur Arbeit? 👇", "Wie hältst du dich bei Grau bei Laune? 👇", "Was ist euer Rezept gegen Wolkentage? 👇",
+              "Kaffee, Tee oder Kakao bei Grau? 👇"],
+    "Regen": ["Wie war dein Weg zur Arbeit? Schirm oder Kapuze? 👇", "Schirm oder Regenjacke: Wer ist dabei? 👇", "Wie nass seid ihr heute angekommen? 👇",
+              "Was machst du bei Regen am liebsten? 👇"],
+    "Schneeregen": ["Wie war dein Weg zur Arbeit? Rutschig? 👇", "Matsch oder Mütze: Wie kommt ihr durch den Tag? 👇"],
+    "Schnee": ["Wie war dein Weg zur Arbeit im Schnee? 👇", "Schneemann oder Schlitten: Was baut ihr heute? 👇", "Zeigt uns euren Schnee! 👇"],
+    "Gewitter": ["Habt ihr es trocken zur Arbeit geschafft? 👇", "Wie war dein Weg zur Arbeit? Alles heil geblieben? 👇",
+                 "Habt ihr Blitz und Donner gesehen? 👇"],
+    "Nebel": ["Wie war dein Weg zur Arbeit im Nebel? 👇", "Wie weit konntet ihr heute sehen? 👇", "Fahrt vorsichtig, wie sieht es bei euch aus? 👇"],
+    "Mond": ["Wie sieht der Himmel bei euch aus? 👇", "Sterne schon gesehen? 👇"],
+}
+
+CTA_WETTER["Sonne"] += ["Habt ihr heute Pause draußen gemacht? 👇"]
+CTA_WETTER["Sonne_Wolke"] += ["Wie war dein Weg zur Arbeit? Eher hell oder wolkig? 👇", "Wann habt ihr heute die Sonne gesehen? 👇"]
+CTA_WETTER["Wolke"] += ["Habt ihr heute trotz Grau etwas Schönes entdeckt? 👇"]
+CTA_WETTER["Regen"] += ["Wie war dein Weg zur Arbeit? Trocken geblieben? 👇"]
+CTA_WETTER["Schneeregen"] += ["Wie war dein Weg zur Arbeit? Pfützen ausgewichen? 👇", "Was hilft euch gegen Nasskalt: Tee oder Decke? 👇",
+                             "Gummistiefel oder Winterschuhe: Was habt ihr an? 👇"]
+CTA_WETTER["Schnee"] += ["Seid ihr heute schon durch den Schnee gestapft? 👇", "Wer hat schon Schneeflocken gefangen? 👇"]
+CTA_WETTER["Gewitter"] += ["Wo hat euch das Gewitter erwischt? 👇", "Seid ihr bei Gewitter lieber drinnen geblieben? 👇"]
+CTA_WETTER["Nebel"] += ["Wie war dein Weg zur Arbeit? Licht an gehabt? 👇", "Wo ist der Nebel bei euch am dichtesten? 👇"]
+CTA_WETTER["Mond"] += ["Wie war dein Abend, Mond oder Sterne gesehen? 👇", "Was macht ihr bei klarem Himmel noch draußen? 👇",
+                       "Wer ist noch wach und schaut nach oben? 👇"]
+
 HASHTAGS_BASIS = ["#hamburg", "#hamburgwetter", "#wetter", "#wetterheute"]
 HASHTAGS_POOL = ["#moin", "#hamburgliebe", "#norddeutschland", "#hansestadt", "#hamburgcity", "#elbe", "#hafencity", "#nordlicht",
                  "#wetterbericht", "#instahamburg", "#hamburgmeineperle", "#alster"]
@@ -184,7 +213,7 @@ def baue(sym, tmin, tmax, tmin_txt, tmax_txt, wind, regen, warm_ort, warm_txt, k
     if fest:
         gewaehlt.insert(0, z.choice(FEST.get(fest, FEST_ALLGEMEIN)).format(fest=fest))
     zeilen += gewaehlt
-    zeilen += ["", z.choice(CTA), "", "Tief / Hoch in °C", "Quelle: Deutscher Wetterdienst (DWD)", ""]
+    zeilen += ["", z.choice(CTA_WETTER.get(sym, CTA)), "", "Tief / Hoch in °C", "Quelle: Deutscher Wetterdienst (DWD)", ""]
     tags = HASHTAGS_BASIS + z.sample(HASHTAGS_POOL, 3) + HASHTAGS_WETTER.get(sym, [])[:2] + HASHTAGS_FEST.get(fest, [])
     zeilen.append(" ".join(dict.fromkeys(tags)))
     return "\n".join(zeilen)
