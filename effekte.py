@@ -74,23 +74,79 @@ def konfetti(anzahl=130):
              round(z.uniform(-0.12, 0.12), 3)] for _ in range(anzahl)]
 
 
-def sterne(anzahl=22):
-    """[x, y_start, Groesse, Art 0-2 (Lebkuchen, Tannenzweig, Mandarine), Fallweg je Durchlauf, Pendelweite, Phase, Versatz, Drehung]"""
-    z = random.Random(21)
-    return [[round(z.uniform(40, 1040)), round((i + z.random()) * 1920 / anzahl - 700), round(z.uniform(30, 52)), i % 3,
-             round(z.uniform(1400, 2300)), round(z.uniform(10, 40)), round(z.uniform(0, 6.28), 2), round(z.random(), 3),
-             round(z.uniform(0.3, 0.9), 2)] for i in range(anzahl)]
+# Fallende und steigende Motive: Anzahl, Groesse von/bis, Varianten (Reihenfolge), steigt?
+SORTEN = {
+    "nikolaus": (22, (30, 52), [0, 1, 2], False),
+    "herzen": (7, (30, 56), [0, 1, 2], True),
+    "blueten": (7, (40, 66), [0, 1, 2], True),
+    "eier": (6, (46, 70), [0, 1, 2, 3], False),
+    "bluetenblaetter": (14, (24, 42), [0, 1, 2], False),
+    "herbst": (9, (36, 62), [0, 1, 2, 0, 1, 3], False),
+    "ernte": (9, (38, 62), [0, 1, 3, 3, 2, 3], False),
+    "kristalle": (8, (34, 58), [0], False),
+    "laternen": (12, (56, 86), [0, 1, 2, 3], True),
+    "kaffee": (8, (26, 40), [0], False),
+    "kugeln": (5, (38, 58), [0, 1, 2], False),
+}
+
+
+def dinge(sorte):
+    """[x, y_start, Groesse, Variante, Weg je Durchlauf (+ faellt, - steigt), Pendelweite, Phase, Versatz, Drehung]"""
+    anz, (g0, g1), varianten, steigt = SORTEN[sorte]
+    z = random.Random(21 + len(sorte))
+    liste = []
+    for i in range(anz):
+        weg = round(z.uniform(1400, 2300)) * (-1 if steigt else 1)
+        y = round((i + z.random()) * 1920 / anz + (700 if steigt else -700))
+        liste.append([round(z.uniform(40, 1040)), y, round(z.uniform(g0, g1)), varianten[i % len(varianten)], weg,
+                      round(z.uniform(10, 40)), round(z.uniform(0, 6.28), 2), round(z.random(), 3), round(z.uniform(0.3, 0.9), 2)])
+    return liste
+
+
+def nebelbaender():
+    """[x_start, y, Breite, Hoehe, Tempo je Bild (+/-), Deckkraft]: flache, runde Schwaden"""
+    z = random.Random(4)
+    return [[round(z.uniform(0, 1900)), round(60 + (i + z.random()) * 1800 / 9), round(z.uniform(700, 1200)), round(z.uniform(90, 170)),
+             round(z.uniform(0.25, 0.6) * (1 if i % 2 else -1), 2), round(z.uniform(0.14, 0.28), 2)] for i in range(9)]
+
+
+def frostkristalle():
+    """[x, y, Groesse, Drehung, Startbild]: wachsen von den Raendern ins Bild"""
+    return [[40, 60, 190, 0.2, 0], [1040, 50, 220, 0.9, 10], [30, 1880, 230, 0.5, 20], [1050, 1890, 200, 0.1, 6],
+            [-30, 960, 130, 0.4, 30], [1110, 1000, 140, 0.7, 26], [540, 2000, 190, 0.3, 14]]
+
+
+def moewen():
+    """[y, Start-x, Tempo je Bild, Groesse, Phase, Richtung]"""
+    return [[330, 100, 2.6, 100, 0.0, 1], [1120, 900, 3.1, 76, 1.7, -1], [1560, 400, 2.2, 88, 3.1, 1]]
+
+
+def sternschnuppen():
+    """[Startbild, x, y]: Schweif zieht nach links unten"""
+    z = random.Random(8)
+    return [[s, round(z.uniform(500, 1000)), round(z.uniform(80, 700))] for s in (40, 150, 270, 430, 610, 780)]
 
 
 def daten(namen):
     kerzen = next((int(n[6:]) for n in namen if n.startswith("kerzen")), 0)
+    sorte = next((n for n in namen if n in SORTEN), "")
     return {"flocken": schneeflocken() if "schnee" in namen else [],
             "tropfen": regentropfen() if "regen" in namen else [],
             "blaetter": blaetter() if "sturm" in namen else [],
             "blitze": blitzfolgen() if "blitz" in namen else [],
             "raketen": raketen() if "feuerwerk" in namen else [],
-            "konfetti": konfetti() if "konfetti" in namen else [],
-            "sterne": sterne() if "sterne" in namen else [],
+            "konfetti": konfetti(35) if "einheit" in namen else konfetti() if "konfetti" in namen else [],
+            "kf": ["#1A1A1A", "#DD0000", "#FFCE00"] if "einheit" in namen else None,
+            "sorte": sorte, "dinge": dinge(sorte) if sorte else [],
+            "nebel": nebelbaender() if "nebel" in namen else [],
+            "frost": frostkristalle() if "frost" in namen else [],
+            "regenbogen": "regenbogen" in namen,
+            "moewen": moewen() if "moewen" in namen else [],
+            "lichter": "lichter" in namen,
+            "dampf": "dampf" in namen,
+            "schnuppen": sternschnuppen() if "sternschnuppen" in namen else [],
+            "kopf": "kopf" in namen,
+            "uhr": 1 if "uhr+" in namen else -1 if "uhr-" in namen else 0,
             "kerzen": kerzen}
 
 
@@ -153,42 +209,207 @@ window.effekt = i => {
     }
   });
   // Konfetti: bunte Plaettchen fallen, pendeln und flattern
-  const KF = ['#FF5A5F', '#FFD23F', '#3BCEAC', '#4EA8FF', '#B66DFF', '#FFFFFF'];
+  const KF = D.kf || ['#FF5A5F', '#FFD23F', '#3BCEAC', '#4EA8FF', '#B66DFF', '#FFFFFF'];
   for (const [x, v, w, h, c, pendel, phase, start, dreh] of D.konfetti) {
     const a = i - start; if (a < 0) continue;
     const py = -40 + (a * v) % 2100, px = x + pendel * Math.sin(a * 0.03 + phase);
     sx.save(); sx.translate(px, py); sx.rotate(a * dreh + phase); sx.scale(1, Math.cos(a * 0.08 + phase));
-    sx.fillStyle = KF[c]; sx.fillRect(-w / 2, -h / 2, w, h); sx.restore();
+    const m = D.kf ? 1.9 : 1; sx.fillStyle = KF[c]; sx.fillRect(-w * m / 2, -h * m / 2, w * m, h * m); sx.restore();
   }
-  // Nikolaus: Lebkuchenmaennchen, Tannenzweige und Mandarinen fallen langsam (flach, ohne Schatten)
-  for (const [x, y, g, art, weg, amp, phase, versatz, dreh] of D.sterne) {
+  // Motive, die fallen oder steigen (Nikolaus, Herzen, Blueten, Eier, Blaetter, Aepfel, Kristalle, Laternen, Bohnen, Kugeln); alles flach
+  const POLY = (pts) => { sx.beginPath(); pts.forEach(([a, b], n) => sx[n ? 'lineTo' : 'moveTo'](a, b)); sx.closePath(); sx.fill(); };
+  const blatt = (g, col) => {
+    sx.fillStyle = col; sx.strokeStyle = col; sx.lineWidth = g * 0.09;
+    sx.beginPath(); sx.moveTo(-g, 0); sx.quadraticCurveTo(0, -g * 0.85, g, 0); sx.quadraticCurveTo(0, g * 0.85, -g, 0); sx.fill();
+    sx.beginPath(); sx.moveTo(-g, 0); sx.lineTo(-g * 1.4, g * 0.1); sx.stroke();
+    sx.strokeStyle = 'rgba(0,0,0,0.2)'; sx.lineWidth = g * 0.06; sx.beginPath(); sx.moveTo(-g, 0); sx.lineTo(g * 0.75, 0); sx.stroke();
+  };
+  const apfel = (g) => {
+    sx.fillStyle = '#D8483E'; sx.beginPath(); sx.arc(0, g * 0.1, g * 0.62, 0, TAU); sx.fill();
+    sx.fillStyle = '#3E9B4F'; sx.beginPath(); sx.ellipse(g * 0.22, -g * 0.55, g * 0.24, g * 0.11, -0.5, 0, TAU); sx.fill();
+    sx.strokeStyle = '#6B4A2B'; sx.lineWidth = g * 0.08; sx.beginPath(); sx.moveTo(0, -g * 0.45); sx.lineTo(0, -g * 0.75); sx.stroke();
+  };
+  const ZE = {
+    nikolaus: (g, v) => {
+      if (v === 0) {
+        sx.strokeStyle = '#B8683A'; sx.fillStyle = '#B8683A'; sx.lineWidth = g * 0.3;
+        sx.beginPath(); sx.moveTo(0, -g * 0.25); sx.lineTo(-g * 0.72, -g * 0.55); sx.moveTo(0, -g * 0.25); sx.lineTo(g * 0.72, -g * 0.55);
+        sx.moveTo(0, g * 0.2); sx.lineTo(-g * 0.42, g * 0.95); sx.moveTo(0, g * 0.2); sx.lineTo(g * 0.42, g * 0.95); sx.stroke();
+        sx.lineWidth = g * 0.55; sx.beginPath(); sx.moveTo(0, -g * 0.3); sx.lineTo(0, g * 0.3); sx.stroke();
+        sx.beginPath(); sx.arc(0, -g * 0.82, g * 0.36, 0, TAU); sx.fill();
+        sx.fillStyle = '#FFF4E0';
+        for (const dy of [-0.15, 0.1, 0.35]) { sx.beginPath(); sx.arc(0, g * dy, g * 0.07, 0, TAU); sx.fill(); }
+        for (const dx of [-0.13, 0.13]) { sx.beginPath(); sx.arc(g * dx, -g * 0.86, g * 0.05, 0, TAU); sx.fill(); }
+        for (const [dx, dy] of [[-0.72, -0.55], [0.72, -0.55], [-0.42, 0.95], [0.42, 0.95]]) { sx.beginPath(); sx.arc(g * dx, g * dy, g * 0.07, 0, TAU); sx.fill(); }
+      } else if (v === 1) {
+        sx.strokeStyle = '#2F7D4F'; sx.lineWidth = g * 0.13;
+        sx.beginPath(); sx.moveTo(0, g * 1.1); sx.lineTo(0, -g * 1.1); sx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const yy = g * 0.9 - k * g * 0.36, l = g * (0.85 - k * 0.09);
+          sx.beginPath(); sx.moveTo(0, yy); sx.lineTo(-l, yy - l * 0.55); sx.moveTo(0, yy); sx.lineTo(l, yy - l * 0.55); sx.stroke();
+        }
+      } else {
+        sx.fillStyle = '#FF8A1F'; sx.beginPath(); sx.arc(0, 0, g * 0.62, 0, TAU); sx.fill();
+        sx.fillStyle = '#3E9B4F'; sx.beginPath(); sx.ellipse(g * 0.18, -g * 0.66, g * 0.24, g * 0.11, -0.5, 0, TAU); sx.fill();
+      }
+    },
+    herzen: (g, v) => {
+      sx.fillStyle = ['#E8456B', '#FF7B9C', '#C93A5C'][v];
+      sx.beginPath(); sx.moveTo(0, g * 0.9); sx.bezierCurveTo(-g * 1.3, g * 0.1, -g * 0.9, -g * 0.8, 0, -g * 0.3);
+      sx.bezierCurveTo(g * 0.9, -g * 0.8, g * 1.3, g * 0.1, 0, g * 0.9); sx.fill();
+    },
+    blueten: (g, v) => {
+      sx.fillStyle = ['#FF8FB1', '#B79CFF', '#FF9E5E'][v];
+      for (let k = 0; k < 5; k++) { const a = TAU * k / 5; sx.beginPath(); sx.arc(Math.cos(a) * g * 0.55, Math.sin(a) * g * 0.55, g * 0.42, 0, TAU); sx.fill(); }
+      sx.fillStyle = v === 2 ? '#E8873A' : '#F2B632'; sx.beginPath(); sx.arc(0, 0, g * 0.28, 0, TAU); sx.fill();
+    },
+    bluetenblaetter: (g, v) => {
+      sx.fillStyle = ['#FFC2D4', '#F9A8C0', '#F48FB1'][v]; sx.beginPath(); sx.ellipse(0, 0, g * 0.5, g, 0, 0, TAU); sx.fill();
+    },
+    eier: (g, v) => {
+      sx.fillStyle = ['#F7C948', '#7FC8F8', '#F78FB3', '#9BE08A'][v]; sx.beginPath(); sx.ellipse(0, 0, g * 0.7, g * 0.95, 0, 0, TAU); sx.fill();
+      sx.strokeStyle = 'rgba(255,255,255,0.85)'; sx.lineWidth = g * 0.14; sx.lineJoin = 'round';
+      sx.beginPath(); sx.moveTo(-g * 0.66, g * 0.1); sx.lineTo(-g * 0.33, -g * 0.12); sx.lineTo(0, g * 0.1); sx.lineTo(g * 0.33, -g * 0.12); sx.lineTo(g * 0.66, g * 0.1); sx.stroke();
+    },
+    herbst: (g, v) => { if (v === 3) apfel(g); else blatt(g, ['#D98E32', '#B5562B', '#E0B13F'][v]); },
+    kristalle: (g) => {
+      sx.strokeStyle = '#EAF4FF'; sx.lineWidth = Math.max(2.5, g * 0.1);
+      for (let k = 0; k < 6; k++) {
+        sx.save(); sx.rotate(TAU * k / 6);
+        sx.beginPath(); sx.moveTo(0, 0); sx.lineTo(g, 0);
+        for (const p of [0.45, 0.72]) { sx.moveTo(g * p, 0); sx.lineTo(g * p + g * 0.14, g * 0.24); sx.moveTo(g * p, 0); sx.lineTo(g * p + g * 0.14, -g * 0.24); }
+        sx.stroke(); sx.restore();
+      }
+    },
+    laternen: (g, v) => {
+      sx.strokeStyle = 'rgba(255,255,255,0.75)'; sx.lineWidth = 3; sx.beginPath(); sx.moveTo(0, -g * 0.75); sx.lineTo(0, -g * 1.4); sx.stroke();
+      sx.fillStyle = ['#F4B63F', '#E8683A', '#E8456B', '#7BC96F'][v]; sx.beginPath(); sx.roundRect(-g * 0.5, -g * 0.7, g, g * 1.4, g * 0.35); sx.fill();
+      sx.fillStyle = 'rgba(255,241,194,0.9)'; sx.beginPath(); sx.roundRect(-g * 0.26, -g * 0.42, g * 0.52, g * 0.84, g * 0.2); sx.fill();
+      sx.fillStyle = '#3B2F2F'; sx.fillRect(-g * 0.3, -g * 0.8, g * 0.6, g * 0.14); sx.fillRect(-g * 0.3, g * 0.66, g * 0.6, g * 0.14);
+    },
+    kaffee: (g) => {
+      sx.fillStyle = '#6B3F27'; sx.beginPath(); sx.ellipse(0, 0, g * 0.6, g, 0, 0, TAU); sx.fill();
+      sx.strokeStyle = '#3E2415'; sx.lineWidth = g * 0.14; sx.lineCap = 'round';
+      sx.beginPath(); sx.moveTo(0, -g * 0.85); sx.quadraticCurveTo(g * 0.35, 0, 0, g * 0.85); sx.stroke();
+    },
+    kugeln: (g, v) => {
+      sx.strokeStyle = '#C9A24A'; sx.lineWidth = g * 0.07; sx.beginPath(); sx.moveTo(0, -g * 0.7); sx.lineTo(0, -g * 1.2); sx.stroke();
+      sx.fillStyle = ['#D8483E', '#F2B632', '#4EA8FF'][v]; sx.beginPath(); sx.arc(0, g * 0.2, g * 0.8, 0, TAU); sx.fill();
+      sx.fillStyle = '#C9A24A'; sx.fillRect(-g * 0.22, -g * 0.7, g * 0.44, g * 0.2);
+      sx.strokeStyle = 'rgba(255,255,255,0.5)'; sx.lineWidth = g * 0.12; sx.beginPath(); sx.arc(0, g * 0.2, g * 0.5, 0.15 * Math.PI, 0.85 * Math.PI); sx.stroke();
+    },
+  };
+  ZE.ernte = ZE.herbst;
+  const DREH = { bluetenblaetter: 1, herbst: 1, ernte: 1, kristalle: 1, kaffee: 1 };
+  if (D.sorte) for (const [x, y, g, v, weg, amp, phase, versatz, dreh] of D.dinge) {
     const u = (t + versatz) % 1, sicht = Math.min(1, u / 0.08, (1 - u) / 0.08);
     const px = x + amp * Math.sin(TAU * u * 1.5 + phase), py = y + weg * u;
-    sx.save(); sx.globalAlpha = sicht; sx.translate(px, py); sx.rotate(Math.sin(TAU * u + phase) * dreh);
-    sx.lineCap = 'round';
-    if (art === 0) {
-      sx.strokeStyle = '#B8683A'; sx.fillStyle = '#B8683A'; sx.lineCap = 'round';
-      sx.lineWidth = g * 0.3;
-      sx.beginPath(); sx.moveTo(0, -g * 0.25); sx.lineTo(-g * 0.72, -g * 0.55); sx.moveTo(0, -g * 0.25); sx.lineTo(g * 0.72, -g * 0.55);
-      sx.moveTo(0, g * 0.2); sx.lineTo(-g * 0.42, g * 0.95); sx.moveTo(0, g * 0.2); sx.lineTo(g * 0.42, g * 0.95); sx.stroke();
-      sx.lineWidth = g * 0.55; sx.beginPath(); sx.moveTo(0, -g * 0.3); sx.lineTo(0, g * 0.3); sx.stroke();
-      sx.beginPath(); sx.arc(0, -g * 0.82, g * 0.36, 0, TAU); sx.fill();
-      sx.fillStyle = '#FFF4E0';
-      for (const dy of [-0.15, 0.1, 0.35]) { sx.beginPath(); sx.arc(0, g * dy, g * 0.07, 0, TAU); sx.fill(); }
-      for (const dx of [-0.13, 0.13]) { sx.beginPath(); sx.arc(g * dx, -g * 0.86, g * 0.05, 0, TAU); sx.fill(); }
-      for (const [dx, dy] of [[-0.72, -0.55], [0.72, -0.55], [-0.42, 0.95], [0.42, 0.95]]) { sx.beginPath(); sx.arc(g * dx, g * dy, g * 0.07, 0, TAU); sx.fill(); }
-    } else if (art === 1) {
-      sx.strokeStyle = '#2F7D4F'; sx.lineWidth = g * 0.13;
-      sx.beginPath(); sx.moveTo(0, g * 1.1); sx.lineTo(0, -g * 1.1); sx.stroke();
-      for (let k = 0; k < 6; k++) {
-        const yy = g * 0.9 - k * g * 0.36, l = g * (0.85 - k * 0.09);
-        sx.beginPath(); sx.moveTo(0, yy); sx.lineTo(-l, yy - l * 0.55); sx.moveTo(0, yy); sx.lineTo(l, yy - l * 0.55); sx.stroke();
-      }
-    } else {
-      sx.fillStyle = '#FF8A1F'; sx.beginPath(); sx.arc(0, 0, g * 0.62, 0, TAU); sx.fill();
-      sx.fillStyle = '#3E9B4F'; sx.beginPath(); sx.ellipse(g * 0.18, -g * 0.66, g * 0.24, g * 0.11, -0.5, 0, TAU); sx.fill();
+    sx.save(); sx.globalAlpha = sicht; sx.translate(px, py); sx.lineCap = 'round';
+    sx.rotate(DREH[D.sorte] ? TAU * u * dreh * 2 + phase : Math.sin(TAU * u + phase) * dreh);
+    if (D.sorte === 'bluetenblaetter') sx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(TAU * u * 3 + phase)));
+    ZE[D.sorte](g, v); sx.restore();
+  }
+  // Nebel: flache, runde Schwaden ziehen langsam; nach dem Schwenk schwaecher, damit die Tabelle lesbar bleibt
+  if (D.nebel.length) {
+    const st = Math.min(1, i / 60) * (i < 230 ? 1 : Math.max(0.35, 1 - (i - 230) / 40 * 0.65));
+    for (const [x0, y, w, h, v, a] of D.nebel) {
+      const x = (((x0 + v * i) % (1080 + w)) + (1080 + w)) % (1080 + w) - w;
+      sx.fillStyle = 'rgba(255,255,255,' + a * st + ')'; sx.beginPath(); sx.roundRect(x, y, w, h, h / 2); sx.fill();
     }
+  }
+  // Frost: Eiskristalle wachsen von den Raendern ins Bild, dazu flache Ecken
+  if (D.frost.length) {
+    const wach = d => { const q = Math.min(1, Math.max(0, (i - d) / 50)); return 1 - Math.pow(1 - q, 3); };
+    sx.fillStyle = 'rgba(235,245,255,' + 0.16 * (i < 230 ? 1 : Math.max(0.4, 1 - (i - 230) / 40 * 0.6)) + ')';
+    sx.save(); sx.scale(1, 1); const e = wach(0) * 380;
+    POLY([[0, 0], [e, 0], [0, e]]); POLY([[1080, 0], [1080 - e, 0], [1080, e]]); POLY([[0, 1920], [e, 1920], [0, 1920 - e]]); POLY([[1080, 1920], [1080 - e, 1920], [1080, 1920 - e]]);
     sx.restore();
+    const leise = i < 230 ? 1 : Math.max(0.4, 1 - (i - 230) / 40 * 0.6);
+    sx.globalAlpha = leise; sx.strokeStyle = 'rgba(235,245,255,0.85)'; sx.lineCap = 'round';
+    for (const [x, y, g, rot, d] of D.frost) {
+      const s = wach(d); if (s <= 0) continue;
+      sx.save(); sx.translate(x, y); sx.rotate(rot + 0.03 * i / 60); sx.scale(s, s); sx.lineWidth = 6;
+      for (let k = 0; k < 6; k++) {
+        sx.save(); sx.rotate(TAU * k / 6); sx.beginPath(); sx.moveTo(0, 0); sx.lineTo(g, 0);
+        for (const p of [0.35, 0.62, 0.84]) { const l = g * (0.3 - p * 0.16); sx.moveTo(g * p, 0); sx.lineTo(g * p + l * 0.5, l * 0.87); sx.moveTo(g * p, 0); sx.lineTo(g * p + l * 0.5, -l * 0.87); }
+        sx.stroke(); sx.restore();
+      }
+      sx.restore();
+    }
+    sx.globalAlpha = 1;
+  }
+  // Regenbogen: fuenf flache Baender unten im Bild, blendet vor dem Schwenk aus
+  if (D.regenbogen) {
+    const a = Math.min(1, i / 50) * (i > 215 ? Math.max(0, 1 - (i - 215) / 35) : 1);
+    if (a > 0) {
+      sx.globalAlpha = 0.65 * a; sx.lineWidth = 36; sx.lineCap = 'butt';
+      ['#E8594A', '#F4A23A', '#F5D547', '#5BBE7A', '#4C8DE0'].forEach((c, b) => {
+        sx.strokeStyle = c; sx.beginPath(); sx.arc(540, 2150, 700 - b * 36, Math.PI, TAU); sx.stroke();
+      });
+      sx.globalAlpha = 1;
+    }
+  }
+  // Moewen: weisse Fluegelschlaege ziehen durchs Bild
+  for (const [y, x0, v, s, ph, dir] of D.moewen) {
+    const w = 1080 + 400, x = ((((x0 + dir * v * i) % w) + w) % w) - 200;
+    const flap = Math.sin(i * 0.14 + ph), by = y + 12 * Math.sin(i * 0.03 + ph);
+    sx.save(); sx.translate(x, by); sx.strokeStyle = D.tinte; sx.lineWidth = s * 0.14; sx.lineCap = 'round'; sx.lineJoin = 'round';
+    const tip = -s * 0.15 + flap * s * 0.32;
+    sx.beginPath(); sx.moveTo(-s, tip); sx.quadraticCurveTo(-s * 0.5, -s * 0.5 + flap * s * 0.1, 0, 0); sx.quadraticCurveTo(s * 0.5, -s * 0.5 + flap * s * 0.1, s, tip); sx.stroke();
+    sx.restore();
+  }
+  // Lichterkette (Heiligabend, Weihnachten): drei Boegen oben, Lampen leuchten der Reihe nach auf und flackern leicht
+  if (D.lichter) {
+    sx.strokeStyle = '#2F3B34'; sx.lineWidth = 3;
+    for (let j = 0; j < 3; j++) {
+      const x0 = j * 360, bx = x0 + 180;
+      sx.beginPath(); sx.moveTo(x0, 40); sx.quadraticCurveTo(bx, 240, x0 + 360, 40); sx.stroke();
+      for (let m = 0; m < 8; m++) {
+        const q = (m + 0.5) / 8, px = (1 - q) * (1 - q) * x0 + 2 * q * (1 - q) * bx + q * q * (x0 + 360), py = (1 - q) * (1 - q) * 40 + 2 * q * (1 - q) * 240 + q * q * 40;
+        const idx = j * 8 + m, an = Math.min(1, Math.max(0, (i - 20 - idx * 3) / 10)), fl = 0.8 + 0.2 * Math.sin(i * 0.09 + idx * 1.7);
+        sx.fillStyle = '#2F3B34'; sx.fillRect(px - 3, py - 3, 6, 7);
+        sx.globalAlpha = an * fl; sx.fillStyle = '#FFE08A'; sx.beginPath(); sx.arc(px, py + 15, 10, 0, TAU); sx.fill(); sx.globalAlpha = 1;
+      }
+    }
+  }
+  // Dampf (Tag des Kaffees): weisse Schlangenlinien steigen unten auf
+  if (D.dampf) {
+    sx.strokeStyle = D.tinte; sx.lineWidth = 14; sx.lineCap = 'round';
+    [200, 420, 640, 860].forEach((cx, n) => {
+      const up = ((i * 3 + n * 260) % 1100), y0 = 1900 - up;
+      sx.globalAlpha = 0.4 * Math.min(1, up / 120, (1100 - up) / 300);
+      sx.beginPath();
+      for (let s = 0; s <= 240; s += 10) { const px = cx + 24 * Math.sin(s * 0.04 + i * 0.05 + n), py = y0 - s; sx[s ? 'lineTo' : 'moveTo'](px, py); }
+      sx.stroke();
+    });
+    sx.globalAlpha = 1;
+  }
+  // Sternschnuppen: duenne Dreiecke mit Spitze ziehen schraeg nach links unten
+  for (const [s, x0, y0] of D.schnuppen) {
+    const a = (i - s) / 28; if (a < 0 || a > 1) continue;
+    const dx = -0.82, dy = 0.57, hx = x0 + dx * 800 * a, hy = y0 + dy * 800 * a, L = 280 * Math.min(1, a * 3) * (a > 0.8 ? (1 - a) / 0.2 : 1);
+    sx.fillStyle = D.tinte;
+    POLY([[hx, hy], [hx - dx * L - dy * 7, hy - dy * L + dx * 7], [hx - dx * L + dy * 7, hy - dy * L - dx * 7]]);
+    sx.beginPath(); sx.arc(hx, hy, 9, 0, TAU); sx.fill();
+  }
+  // Uhrzeitumstellung: ein Ziffernblatt unten, die Zeiger drehen eine Stunde vor oder zurueck
+  if (D.uhr) {
+    const cx = 540, cy = 1740, r = 115, a = Math.min(1, Math.max(0, (i - 30) / 20));
+    const q = Math.min(1, Math.max(0, (i - 80) / 90)), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+    sx.globalAlpha = a; sx.strokeStyle = D.tinte; sx.fillStyle = D.tinte; sx.lineCap = 'round';
+    sx.lineWidth = 11; sx.beginPath(); sx.arc(cx, cy, r, 0, TAU); sx.stroke();
+    for (let k = 0; k < 12; k += 3) { sx.beginPath(); sx.arc(cx + Math.sin(TAU * k / 12) * (r - 24), cy - Math.cos(TAU * k / 12) * (r - 24), 6, 0, TAU); sx.fill(); }
+    const hand = (ang, len, w) => { sx.lineWidth = w; sx.beginPath(); sx.moveTo(cx, cy); sx.lineTo(cx + Math.sin(ang) * len, cy - Math.cos(ang) * len); sx.stroke(); };
+    hand(TAU * 2 / 12 + D.uhr * e * TAU / 12, r * 0.5, 12);
+    hand(D.uhr * e * TAU, r * 0.78, 8);
+    sx.beginPath(); sx.arc(cx, cy, 10, 0, TAU); sx.fill();
+    sx.globalAlpha = 1;
+  }
+  // 1. April: das ganze Bild kippt kurz auf den Kopf und wieder zurueck
+  if (D.kopf) {
+    const ease = q => q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+    const deg = i < 150 ? 0 : i < 166 ? 180 * ease((i - 150) / 16) : i < 215 ? 180 : i < 231 ? 180 + 180 * ease((i - 215) / 16) : 360;
+    document.body.style.transformOrigin = '540px 960px'; document.body.style.transform = 'rotate(' + deg + 'deg)';
   }
   // Advent: vier dicke Kerzen unten, so viele brennen wie Adventssonntage; die Flamme besteht aus zwei Kreisen,
   // die unten an ihrem Rand verankert sind und unabhaengig voneinander leicht drehen und skalieren

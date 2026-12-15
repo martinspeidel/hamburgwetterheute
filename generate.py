@@ -478,14 +478,34 @@ def tonspuren(tag):
     return tuple(spuren)
 
 
-def effekte_fuer(sym, th, fest):
-    """Effekte des Tages: ein besonderer Tag geht vor dem Wetter, es laeuft nie beides."""
-    if fest in ("Silvester", "Neujahr", "Nikolaus"):
-        return [{"Silvester": "feuerwerk", "Neujahr": "konfetti", "Nikolaus": "sterne"}[fest]]
+# Ein besonderer Tag zeigt seinen eigenen Effekt und geht vor dem Wetter; es laeuft nie beides.
+ANLASS_EFFEKT = {
+    "Silvester": ["feuerwerk"], "Neujahr": ["konfetti"], "Nikolaus": ["nikolaus"], "Heiligabend": ["lichter"],
+    "1. Weihnachtstag": ["lichter"], "2. Weihnachtstag": ["lichter"],
+    "Valentinstag": ["herzen"], "Muttertag": ["blueten"], "Ostersonntag": ["eier"], "Ostermontag": ["eier"],
+    "Frühlingsanfang": ["bluetenblaetter"], "Herbstanfang": ["herbst"], "Erntedank": ["ernte"], "Winteranfang": ["kristalle"],
+    "1. April": ["kopf"], "Tag des Kaffees": ["kaffee", "dampf"], "Tag der Einheit": ["einheit"],
+    "Sommerzeit": ["uhr+"], "Winterzeit": ["uhr-"],
+}
+SCHNUPPEN_TAGE = {(1, 3), (4, 22), (8, 12), (10, 21), (11, 17), (12, 14)}   # Quadrantiden, Lyriden, Perseiden, Orioniden, Leoniden, Geminiden
+
+
+def effekte_fuer(sym, th, fest, tmin=10, regenbogen=False, tag=None):
+    """Effekte des Tages: erst der Anlass, dann Wetter (Gewitter, Schnee, Regen, Sturm, Nebel, Regenbogen), sonst
+    Sternschnuppen in klaren Naechten der Meteorstroeme und Frost unter 0 Grad."""
+    if fest in ANLASS_EFFEKT:
+        return list(ANLASS_EFFEKT[fest])
     if fest.endswith(". Advent"):
         return ["kerzen" + fest[0]]
-    return [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"), ("sturm", th == "Sturm"),
-                            ("blitz", sym == "Gewitter")) if an]
+    wetter = [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"), ("sturm", th == "Sturm"),
+                              ("blitz", sym == "Gewitter"), ("nebel", sym == "Nebel"), ("regenbogen", regenbogen)) if an]
+    if wetter:
+        return wetter
+    if tag and (tag.month, tag.day) in SCHNUPPEN_TAGE and sym in ("Sonne", "Sonne_Wolke"):
+        return ["sternschnuppen"]
+    if tmin < 0:
+        return ["frost"]
+    return []
 
 
 def haupt_symbol(daten):
@@ -520,6 +540,7 @@ def main():
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--thema", help="nur mit --demo: Symbolname des Tageswetters")
     ap.add_argument("--feiertag", help="nur mit --demo: Text der zweiten Datumszeile")
+    ap.add_argument("--effekt", help="nur mit --demo: Effekte, durch Komma getrennt (zum Beispiel nebel oder uhr+)")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -553,13 +574,16 @@ def main():
         mitte = next(d for d in daten if d["name"] == "HAMBURG")
         th = (a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         schnee = (a.thema in ("Schnee",)) if a.demo else mitte["schnee"]
+        stunden = [zeiten[h]["symbol"] for h in (6, 12, 16, 20) if h in zeiten]
+        regenbogen = (sym not in ("Regen", "Schneeregen", "Schnee", "Gewitter") and "Regen" in stunden
+                      and any(s in ("Sonne", "Sonne_Wolke") for s in stunden))
         ton = tonspuren(jetzt.date())
         print("Ton:", " ".join(t.name for t in ton))
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, th), dunkel=thema(th)[2], feiertag=fest, zahl_weiss=not thema(th)[2], hintergrund=thema(th)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
-                    effekte_namen=effekte_fuer(sym, th, fest))
+                    effekte_namen=(a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], regenbogen, jetzt.date())))
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
     (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")

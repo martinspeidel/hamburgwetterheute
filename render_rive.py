@@ -265,6 +265,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
              "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp,
              "platz": int(tag_symbol in MIT_ANHAENGSEL)}
     daten.update(effekte.daten(effekte_namen))
+    daten["tinte"] = "#0B1A52" if dunkel else "#FFFFFF"
     daten["bilder"] = int(round(sekunden * fps))
     riv = base64.b64encode((ROOT / "assets/hamburg.riv").read_bytes()).decode()
     schrift = base64.b64encode((ROOT / SCHRIFT).read_bytes()).decode()
