@@ -455,26 +455,65 @@ SATZ_STATT_HAMBURG = False   # True: oben Satz zum Wetter + Symbol, False: Titel
 BETT = {"atmo": "spur.m4a", "beides": "atmo_leise.m4a", "musik": "swooshes.m4a"}
 GITARREN = ("gitarrenduett", "gitarre_blumen")
 # je Jahreszeit: (Stuecke mit Atmo, Stuecke ohne Atmo)
-WINTER = ("klavier_sonate7", "klavier_sonate4") + GITARREN
+HOLIZNA = {"fruehling": ("feeling_human_again", "hope_on_repeat", "spring_in_sight"),
+           "sommer": ("faded_in_sunlight", "roof_tops", "summer_felt_longer"),
+           "winter": ("fire_place", "first_snow", "winter_blues"),
+           "natur": ("kitsune", "kodama", "yuki_onna")}      # Lo-fi und Ambient von HoliznaCC0 (CC0)
+holizna = lambda art: tuple(f"holizna_{art}_{n}" for n in HOLIZNA[art])
+WEIHNACHT = ("weihnacht_wintery", "holizna_weihnacht_angels", "holizna_weihnacht_holy_night", "holizna_weihnacht_silent_night")
+SILVESTER = "holizna_silvester_auld_lang_syne"
+NOCTURNES = ("chopin_nocturne_9_2", "chopin_nocturne_15_1")
+MAZURKEN = ("chopin_mazurka_7_4", "chopin_mazurka_24_2")
+WINTER = ("klavier_sonate7", "klavier_sonate4") + GITARREN + NOCTURNES + holizna("winter") + holizna("natur")
 MUSIK = {"winter": (WINTER, WINTER),
-         "fruehling": (("mandoline_1", "mandoline_2"),) * 2,
-         "sommer": (("gitarre_sommer", "gitarre_blues"),) * 2,
+         "fruehling": (("mandoline_1", "mandoline_2") + MAZURKEN + holizna("fruehling") + holizna("natur"),) * 2,
+         "sommer": (("gitarre_sommer", "gitarre_blues") + MAZURKEN + holizna("sommer") + holizna("natur"),) * 2,
          # die Melodica-Stuecke haben Pausen und brauchen die Atmo darunter
-         "herbst": (("melodika_1", "melodika_2"), GITARREN)}
+         "herbst": (("melodika_1", "melodika_2") + NOCTURNES + holizna("natur"), GITARREN + NOCTURNES + holizna("natur"))}
 
 
-def tonspuren(tag):
+def weihnachtszeit(tag):
+    """1. bis 26. Dezember: Weihnachtsmusik und Schellenkranz. Danach nicht mehr."""
+    return tag.month == 12 and tag.day <= 26
+
+
+def natur_atmo(jahreszeit, th, tag=None, mit_musik=False):
+    """Atmo zum Tag: Regen bei Regen, Wind bei Sturm, Schnee und Frost, sonst nach Jahreszeit
+    (Fruehling Voegel, Sommer Voegel oder Zirpen, Herbst und Winter Wind; in der Weihnachtszeit oft der Schellenkranz)."""
+    if tag is not None and not mit_musik and weihnachtszeit(tag) and random.Random(tag.toordinal() * 13 + 5).random() < 0.5:
+        return "schellen"
+    if th in ("Regen", "Schneeregen", "Gewitter"):
+        return "regen"
+    if th in ("Sturm", "Schnee", "Frost"):
+        return "wind"
+    if jahreszeit == "sommer" and tag is not None and random.Random(tag.toordinal() * 17 + 2).random() < 0.5:
+        return "zirpen"
+    return "voegel" if jahreszeit in ("fruehling", "sommer") else "wind"
+
+
+def tonspuren(tag, th=None):
     """Fassung und Stueck fuer einen Tag: je drei Tage jede Fassung einmal, in zufaelliger Reihenfolge.
-    Aus dem Datum berechnet, damit ein zweiter Lauf am selben Tag denselben Ton ergibt."""
+    In den Fassungen mit Atmo kommt abwechselnd die eigene Hafen-Tonspur oder die Atmo zu Wetter und Jahreszeit
+    (assets/atmo). Aus dem Datum berechnet, damit ein zweiter Lauf am selben Tag denselben Ton ergibt."""
     block, stelle = divmod(tag.toordinal(), 3)
     fassungen = list(BETT)
     random.Random(block).shuffle(fassungen)
     fassung = fassungen[stelle]
+    jahreszeit = ("winter", "fruehling", "sommer", "herbst")[tag.month % 12 // 3]
     spuren = [ROOT / "assets/ton" / BETT[fassung]]
+    if fassung != "musik" and th is not None and random.Random(tag.toordinal() * 7 + 1).random() < 2 / 3:
+        # Swooshes bleiben, das Meer der eigenen Tonspur wird durch die Natur-Atmo ersetzt
+        spuren = [ROOT / "assets/ton/swooshes.m4a",
+                  ROOT / "assets/atmo" / (natur_atmo(jahreszeit, th, tag, fassung == "beides") + ("_leise" if fassung == "beides" else "") + ".m4a")]
     if fassung != "atmo":
-        jahreszeit = ("winter", "fruehling", "sommer", "herbst")[tag.month % 12 // 3]
         lieder = MUSIK[jahreszeit][fassung == "musik"]
-        spuren.append(ROOT / "assets/musik" / f"{lieder[(block + (fassung == 'musik')) % len(lieder)]}.m4a")
+        stueck = lieder[(block + (fassung == 'musik')) % len(lieder)]
+        if weihnachtszeit(tag) and block % 2 == 0:
+            stueck = WEIHNACHT[(block // 2 + (fassung == "musik")) % len(WEIHNACHT)]
+        if tag.month == 12 and tag.day == 31:
+            stueck = SILVESTER
+        spuren.append(ROOT / "assets/musik" / f"{stueck}.m4a")
+
     return tuple(spuren)
 
 
@@ -577,7 +616,7 @@ def main():
         stunden = [zeiten[h]["symbol"] for h in (6, 12, 16, 20) if h in zeiten]
         regenbogen = (sym not in ("Regen", "Schneeregen", "Schnee", "Gewitter") and "Regen" in stunden
                       and any(s in ("Sonne", "Sonne_Wolke") for s in stunden))
-        ton = tonspuren(jetzt.date())
+        ton = tonspuren(jetzt.date(), th)
         print("Ton:", " ".join(t.name for t in ton))
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
