@@ -57,13 +57,23 @@ def waehle_symbol(icons):
 
 
 def niederschlag(h):
-    """Niederschlagswahrscheinlichkeit der Stunde in % (Regen, Schnee und Schneeregen).
-    Schon gemessene Stunden haben keine Vorhersage mehr: dann 100, wenn etwas gefallen ist, sonst 0."""
+    """Niederschlagswahrscheinlichkeit der Stunde in % (DWD MOSMIX ueber Bright Sky).
+    Schon gemessene Stunden haben keine Vorhersage mehr: dann aus der gefallenen Menge geschaetzt
+    (0 mm = 0 %, 0,1 mm = 36 %, 0,5 mm = 62 %, ab 1 mm = 95 %), damit ein Post am Nachmittag
+    dem Morgenwert ungefaehr entspricht und nicht wegen einer Spur Niederschlag auf 100 springt."""
     p = h.get("precipitation_probability")
     if p is not None:
         return p
     mm = h.get("precipitation")
-    return None if mm is None else (100 if mm > 0 else 0)
+    if mm is None:
+        return None
+    return 0 if mm < 0.1 else round(min(95, 30 + 65 * min(1, mm)))
+
+
+def tages_niederschlag(werte):
+    """Tageswert wie bei anderen Wetterseiten: die Wahrscheinlichkeit, dass es irgendwann am Tag regnet
+    (hoechster Stundenwert zwischen 6 und 20 Uhr)."""
+    return round(max(werte))
 
 
 def ueberwiegend_schnee(stunden):
@@ -103,7 +113,7 @@ def hole_ort(lat, lon, heute):
     if not winde or not feuchten:
         raise RuntimeError("Keine Wind- oder Niederschlagswerte fuer den Tag")
     return (min(h["temperature"] for h in tag), max(h["temperature"] for h in tag), sym_tag,
-            sum(winde) / len(winde), max(feuchten), ueberwiegend_schnee(tag_h))
+            sum(winde) / len(winde), tages_niederschlag(feuchten), ueberwiegend_schnee(tag_h))
 
 
 SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
@@ -514,6 +524,8 @@ def tonspuren(tag, th=None):
             stueck = SILVESTER
         spuren.append(ROOT / "assets/musik" / f"{stueck}.m4a")
 
+    if th == "Gewitter":   # Donner folgt den drei Blitzen (Bild 66 bis 100), immer dabei
+        spuren.append(ROOT / "assets/atmo/donner.m4a")
     return tuple(spuren)
 
 

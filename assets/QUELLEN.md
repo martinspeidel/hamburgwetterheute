@@ -17,3 +17,4 @@
 - assets/musik/chopin_*.m4a: Musopen, "The Complete Chopin Collection" (Aaron Dunn), https://archive.org/details/musopen-chopin
   Mazurka Op. 7 Nr. 4, Mazurka Op. 24 Nr. 2, Nocturne Op. 9 Nr. 2, Nocturne Op. 15 Nr. 1 (15,25-s-Ausschnitte)
 - assets/musik/holizna_*.m4a: HoliznaCC0, Lo-fi und Ambient (CC0), Titel im Dateinamen (15,25-s-Ausschnitte)
+- assets/atmo/donner.m4a: mit earshot erzeugt (thunder/crack, clap, roll), frei verwendbar; je ein Schlag pro Blitz (Bild 66 bis 100)
