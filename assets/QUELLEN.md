@@ -1,7 +1,7 @@
 # Ton: Quellen
 
-- assets/ton/spur.m4a: eigene Tonspur (Martin), um 12 dB angehoben
-- assets/ton/atmo_leise.m4a, swooshes.m4a: aus derselben Tonspur abgeleitet (Atmo leiser bzw. nur die Swooshes)
+- assets/ton/spur.m4a: Hafen-Atmo aus Martins Video "20261216-Slide Aniamtion.mp4" (1,2 s bis 16,45 s, auf -25 LUFS, ein- und ausgeblendet) plus Swooshes
+- assets/ton/atmo_leise.m4a: dasselbe, Atmo 2 dB leiser; swooshes.m4a: nur die Swooshes (aus der frueheren Tonspur)
 - assets/ton/tick.wav, tabelle.wav: mit earshot erzeugt, frei verwendbar
 - assets/musik/*.m4a: Komiku, "Animal Summer Music Camp" (CC0, 15,25-s-Ausschnitte)
   https://archive.org/details/komiku-animal-summer-music-camp

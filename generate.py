@@ -435,9 +435,12 @@ THEMEN = {
 }
 
 
+STURM_AB = 24   # km/h Tagesmittel; im Jahr rund 15 Tage
+
+
 def waehle_thema(sym, tmin, tmax, wind):
-    """Besondere Tage gehen vor dem Wetter-Symbol: Sturm (4 oder 5 Windpunkte), dann Frost (nur bei Sonne oder leicht bewoelkt), dann Hitze."""
-    if wind >= 29:
+    """Besondere Tage gehen vor dem Wetter-Symbol: Sturm (ab STURM_AB), dann Frost (nur bei Sonne oder leicht bewoelkt), dann Hitze."""
+    if wind >= STURM_AB:
         return "Sturm"
     if tmin < 0 and sym in ("Sonne", "Sonne_Wolke"):    # sonst passt der Eis-Verlauf nicht zum Satz
         return "Frost"
@@ -559,12 +562,13 @@ def effekte_fuer(sym, th, fest, tmin=10, tag=None, wind=0):
         return list(ANLASS_EFFEKT[fest])
     if fest.endswith(". Advent"):
         return ["kerzen" + fest[0]]
-    herbst = bool(tag) and tag.month in (9, 10, 11)     # Regen im Herbststurm: normaler Regen mit Sturmblaettern
+    herbst = bool(tag) and tag.month in (9, 10, 11)     # Sturm im Herbst: Blaetter; sonst Windlinien und weggewehte Sachen
     wetter = [n for n, an in (("schnee", sym == "Schnee"), ("regen", sym == "Regen"),
-                              ("sturm", th == "Sturm" and (sym not in ("Regen", "Schnee") or (sym == "Regen" and herbst))),
+                              ("sturm", th == "Sturm" and herbst and sym != "Schnee"),
+                              ("boeen", th == "Sturm" and not herbst and sym != "Schnee"),
                               ("blitz", sym == "Gewitter"), ("nebel", sym == "Nebel")) if an]
     if wetter:
-        # Schnee im Sturm, Regen im Sturm ausser im Herbst: dieselben Tropfen und Flocken, nur schraeger und schneller; keine Blaetter
+        # Schnee im Sturm, Regen im Sturm ausser im Herbst: dieselben Tropfen und Flocken, nur schraeger und schneller
         return wetter + (["windig"] if (sym == "Schnee" and wind >= SCHNEE_WIND) or (th == "Sturm" and sym == "Regen" and not herbst) else [])
     if tag and (tag.month, tag.day) in SCHNUPPEN_TAGE and sym in ("Sonne", "Sonne_Wolke"):
         return ["sternschnuppen"]

@@ -46,6 +46,24 @@ def blaetter(anzahl=5):
     return liste
 
 
+def boeen():
+    """[Startbild, y, x des Kringels, Radius, Pixel je Bild, Schweiflaenge, Strichbreite, Kringel nach oben (1) oder unten (-1)]
+    Windlinien kommen in Schueben von zwei bis drei, ueber das ganze Video."""
+    z = random.Random(17)
+    liste, t, nr = [], 4, 0
+    while t < 900:
+        for k in range(z.randint(2, 3)):
+            liste.append([t + k * z.randint(9, 18), round(150 + ((nr * 0.618) % 1) * 1600), round(z.uniform(260, 800)), round(z.uniform(34, 70)),
+                          round(z.uniform(26, 36), 1), round(z.uniform(420, 640)), round(z.uniform(7, 12)), 1 if nr % 3 else -1])
+            nr += 1
+        t += z.randint(52, 78)
+    return liste
+
+
+# Weggewehtes: [Startbild, y, Dauer in Bildern, Art (0 Schirm, 1 Moewe, 2 Zeitung), Groesse]
+FLUGZEUG = [[20, 1420, 215, 1, 92], [120, 620, 120, 0, 96], [190, 1650, 115, 2, 88], [360, 330, 115, 2, 72], [480, 1720, 120, 0, 82], [640, 300, 230, 1, 72], [770, 1300, 120, 2, 76]]
+
+
 def blitzfolgen():
     """[Startbild, Dauer in Bildern]: je Folge drei Blitze in knapp 0,6 s (nie mehr als 3 pro Sekunde), nur vor dem Schwenk."""
     liste = []
@@ -140,6 +158,8 @@ def daten(namen):
             "flocken": schneeflocken(90, 0.55) if windig and "schnee" in namen else schneeflocken() if "schnee" in namen else [],
             "tropfen": regentropfen(70, 2300) if windig and "regen" in namen else regentropfen() if "regen" in namen else [],
             "blaetter": blaetter() if "sturm" in namen else [],
+            "boeen": boeen() if "boeen" in namen else [],
+            "weg": FLUGZEUG if "boeen" in namen else [],
             "blitze": blitzfolgen() if "blitz" in namen else [],
             "raketen": raketen() if "feuerwerk" in namen else [],
             "konfetti": konfetti(35) if "einheit" in namen else konfetti() if "konfetti" in namen else [],
@@ -195,6 +215,80 @@ window.effekt = i => {
     sx.beginPath(); sx.moveTo(-g, 0); sx.lineTo(-g * 1.45, g * 0.12); sx.stroke();
     sx.strokeStyle = 'rgba(0,0,0,0.22)'; sx.lineWidth = g * 0.06;
     sx.beginPath(); sx.moveTo(-g, 0); sx.lineTo(g * 0.75, 0); sx.stroke();
+    sx.restore();
+  }
+  // Sturm ausserhalb des Herbstes: Windlinien mit Kringel schiessen von links durchs Bild
+  for (const [s, y, xk, r, v, len, b, dir] of D.boeen) {
+    const kopf = (i - s) * v; if (kopf <= 0) continue;
+    const a = xk + 300, um = TAU * r, ende = a + um + (1400 - xk);   // Anlauf, Kringel, Auslauf
+    if (kopf - len >= ende) continue;
+    const punkt = d => {
+      const welle = x => y + 16 * Math.sin((x - xk) / 130);
+      if (d <= a) return [-300 + d, welle(-300 + d)];
+      if (d <= a + um) { const w = (d - a) / r; return [xk + r * Math.sin(w) + 0.16 * (d - a), y - dir * r * (1 - Math.cos(w))]; }
+      const x = xk + 0.16 * um + (d - a - um); return [x, welle(x - 0.16 * um)];
+    };
+    const d0 = Math.max(0, kopf - len), d1 = Math.min(ende, kopf), n = Math.max(2, Math.ceil((d1 - d0) / 9));
+    sx.strokeStyle = D.tinte; sx.lineCap = 'round'; sx.lineJoin = 'round';
+    const leise = i < 230 ? 0.85 : 0.55;   // ueber der Tabelle zurueckhaltender
+    // Schweif in vier Stuecken, zum Ende hin duenner und blasser
+    for (let t = 0; t < 4; t++) {
+      sx.globalAlpha = leise * (0.25 + 0.25 * t); sx.lineWidth = b * (0.4 + 0.2 * t); sx.beginPath();
+      const von = Math.floor(n * t / 4), bis = Math.floor(n * (t + 1) / 4);
+      for (let k = von; k <= bis; k++) { const [px, py] = punkt(d0 + (d1 - d0) * k / n); sx[k > von ? 'lineTo' : 'moveTo'](px, py); }
+      sx.stroke();
+    }
+    sx.globalAlpha = 1;
+  }
+  // Weggeweht: umgeklappter Schirm, Moewe im Gegenwind und Zeitung quer durchs Bild
+  for (const [s, y0, dauer, art, g] of D.weg) {
+    const u = (i - s) / dauer; if (u < 0 || u > 1) continue;
+    // Moewe (art 1): kaempft nach links an und wird doch nach rechts abgetrieben
+    const px = -260 + 1600 * (u + (art === 1 ? 0.075 : 0.07) * Math.sin(TAU * u * (art === 1 ? 3 : 2)));
+    const py = art === 1 ? y0 - 120 * u + 45 * Math.sin(TAU * u * 3 + 1.6) : y0 - 170 * u + 90 * Math.sin(TAU * u * 1.7 + art);
+    sx.save(); sx.translate(px, py); sx.lineCap = 'round'; sx.lineJoin = 'round';
+    if (art === 0) {          // Regenschirm, vom Wind umgeklappt: die Bespannung steht nach oben wie ein Kelch
+      sx.rotate(TAU * u * 1.3 - 0.5);
+      sx.strokeStyle = '#2F2A3A'; sx.lineWidth = g * 0.09;
+      sx.beginPath(); sx.moveTo(0, -g * 0.15); sx.lineTo(0, g * 1.05); sx.arc(-g * 0.2, g * 1.05, g * 0.2, 0, Math.PI); sx.stroke();
+      const zacken = [[-1.25, -0.95], [-0.62, -0.72], [0, -1.02], [0.62, -0.72], [1.25, -0.95]];
+      sx.fillStyle = '#D8483E'; sx.beginPath(); sx.moveTo(-g * 1.25, -g * 0.95);
+      for (let k = 1; k < 5; k++) { const [ax, ay] = zacken[k - 1], [bx, by] = zacken[k]; sx.quadraticCurveTo(g * (ax + bx) / 2, g * ((ay + by) / 2 + 0.3), g * bx, g * by); }
+      sx.quadraticCurveTo(g * 0.75, -g * 0.05, 0, g * 0.05); sx.quadraticCurveTo(-g * 0.75, -g * 0.05, -g * 1.25, -g * 0.95); sx.fill();
+      sx.strokeStyle = '#A9322C'; sx.lineWidth = g * 0.04;
+      for (const [ax, ay] of zacken.slice(1, 4)) { sx.beginPath(); sx.moveTo(0, g * 0.02); sx.quadraticCurveTo(g * ax * 0.6, -g * 0.2, g * ax, g * ay); sx.stroke(); }
+      sx.strokeStyle = '#2F2A3A'; sx.lineWidth = g * 0.05;
+      for (const [ax, ay] of [zacken[0], zacken[4]]) { sx.beginPath(); sx.moveTo(g * ax, g * ay); sx.lineTo(g * ax * 1.13, g * ay * 1.12); sx.stroke(); }
+    } else if (art === 1) {   // Moewe, schaut nach links (gegen den Wind) und schlaegt hektisch mit den Fluegeln
+      sx.rotate(0.12 + 0.14 * Math.sin(TAU * u * 3));
+      const f = Math.sin((i - s) * 0.42);
+      const fluegel = (farbe, spitze, dx, hub) => {
+        const tx = g * (0.75 + dx), ty = -g * hub * f - g * 0.15;
+        sx.fillStyle = farbe; sx.beginPath(); sx.moveTo(-g * 0.3 + g * dx, -g * 0.05);
+        sx.quadraticCurveTo(g * (0.05 + dx), ty * 1.25, tx, ty); sx.quadraticCurveTo(g * (0.42 + dx), ty * 0.35 + g * 0.1, g * (0.35 + dx), g * 0.05); sx.fill();
+        sx.strokeStyle = spitze; sx.lineWidth = g * 0.11; sx.beginPath(); sx.moveTo(tx, ty); sx.lineTo(tx - g * 0.16, ty + (ty < 0 ? g * 0.14 : -g * 0.14)); sx.stroke();
+      };
+      fluegel('#B9C2CF', '#2F2A3A', 0.18, 0.95);                                    // hinterer Fluegel
+      sx.fillStyle = '#FFFFFF';
+      sx.beginPath(); sx.ellipse(0, g * 0.05, g * 0.72, g * 0.3, 0, 0, TAU); sx.fill();                     // Koerper
+      sx.beginPath(); sx.moveTo(g * 0.5, -g * 0.08); sx.lineTo(g * 1.12, -g * 0.02); sx.lineTo(g * 0.98, g * 0.14); sx.lineTo(g * 0.5, g * 0.22); sx.fill();  // Schwanz
+      sx.beginPath(); sx.arc(-g * 0.66, -g * 0.14, g * 0.25, 0, TAU); sx.fill();                            // Kopf
+      sx.fillStyle = '#F29A1F'; sx.beginPath(); sx.moveTo(-g * 0.86, -g * 0.22); sx.lineTo(-g * 1.24, -g * 0.08); sx.lineTo(-g * 0.86, -g * 0.03); sx.fill();
+      sx.strokeStyle = '#2F2A3A'; sx.lineWidth = g * 0.05; sx.beginPath(); sx.moveTo(-g * 0.8, -g * 0.27); sx.lineTo(-g * 0.66, -g * 0.2); sx.stroke();   // Braue
+      sx.fillStyle = '#2F2A3A'; sx.beginPath(); sx.arc(-g * 0.72, -g * 0.15, g * 0.045, 0, TAU); sx.fill();
+      fluegel('#8E99AB', '#2F2A3A', 0, 1.1);                                        // vorderer Fluegel
+    } else {                  // Zeitung, klappt und dreht sich
+      sx.rotate(TAU * u * 0.9 + 0.3 * Math.sin(i * 0.11));
+      const k = 0.35 * Math.sin(i * 0.17), w = g * 1.15, h = g * 0.82;
+      for (const seite of [-1, 1]) {
+        sx.save(); sx.transform(1, seite * k, 0, 1, 0, 0);
+        sx.fillStyle = seite < 0 ? '#F4F2EA' : '#DEDBD0'; sx.fillRect(seite < 0 ? -w : 0, -h, w, 2 * h);
+        const x0 = seite < 0 ? -w * 0.85 : w * 0.15;
+        sx.fillStyle = '#4A4A55'; sx.fillRect(x0, -h * 0.76, w * 0.7, h * 0.18);
+        sx.fillStyle = '#A9A8A4'; for (let z = 0; z < 5; z++) sx.fillRect(x0, -h * 0.4 + z * h * 0.23, w * (z === 4 ? 0.45 : 0.7), h * 0.08);
+        sx.restore();
+      }
+    }
     sx.restore();
   }
   // Blitz: weisse Flaeche mit "difference" ueber allem, im Takt der Blitzfolgen
