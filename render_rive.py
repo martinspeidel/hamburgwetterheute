@@ -102,7 +102,6 @@ window.__step = ms => { window.__t += ms; const cbs = __q.splice(0); cbs.forEach
 </script>
 <script src="https://unpkg.com/@rive-app/canvas@2.59.0/rive.js"></script>
 <canvas id="c" width="1080" height="1920" style="position:relative;width:1080px;height:1920px"></canvas>
-<canvas id="g" width="316" height="316" style="position:absolute;left:0;top:714px;width:316px;height:316px;opacity:0"></canvas>
 <canvas id="s" width="1080" height="1920" style="position:absolute;left:0;top:0;width:1080px;height:1920px"></canvas>
 <div id="b" style="position:absolute;left:0;top:0;width:1080px;height:1920px;background:#fff;mix-blend-mode:difference;opacity:0"></div>
 <script>
@@ -158,10 +157,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
       o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb; o.color('tinteZahl').value = v.tinteZahl;
     }
     r.bindViewModelInstance(inst);
-    if (!D.gesicht) { window.ready = true; return; }
-    window.gesicht = new rive.Rive({buffer: bytes.buffer.slice(0), canvas: document.getElementById('g'), artboard: 'Gesicht', stateMachines: 'State Machine 1', autoplay: true,
-      onLoad: () => { window.gesicht.resizeDrawingSurfaceToCanvas(); window.ready = true; },
-      onLoadError: () => { throw new Error('Artboard Gesicht fehlt in hamburg.riv'); }});
+    window.ready = true;
   }}); });
 // Ease-out (stark abbremsend): schneller Start, weiches Ende
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
@@ -179,15 +175,8 @@ const GLEIT_LINKS = 5;   // Wolke sitzt am Anfang etwas weiter links (Einheiten,
 const gleit = f => { const r = f - 22; if (r >= 252) return 0; if (r <= 12) return (478.5 - 417.3) / 5.46;
   const i = REF.findIndex(p => p[0] >= r), [a, ca] = REF[i - 1], [b, cb] = REF[i];
   return (478.5 - (ca + (cb - ca) * (r - a) / (b - a))) / 5.46; };
-const GESICHT_AB = 44, GESICHT_WEG = [243, 267];   // Bilder: Wolke ist voll da / Ausblenden waehrend des Schwenks
 window.zaehl = f => {
   if (D.gleiten) { const n = inst.viewModel('Nord'); const g = GLEIT_FAKTOR * gleit(f), l = GLEIT_LINKS * (1 - schwenk((f - 247) / 51)); n.number('parallaxVorne').value = -g - l; n.number('parallaxHinten').value = -g / 10 - l; }
-  if (D.gesicht) {   // Gesicht auf dem weissen Kreis: ab GESICHT_AB, wandert mit der Wolke, blendet zu Beginn des Schwenks aus
-    const c = document.getElementById('g'), weg = GLEIT_FAKTOR * gleit(f) + GLEIT_LINKS;
-    c.style.left = (479.9 - 5.45 * weg - 158) + 'px';
-    c.style.opacity = f < GESICHT_AB ? 0 : 1 - ease(GESICHT_WEG[0], GESICHT_WEG[1], f);
-    if (f >= GESICHT_AB && !window.gesichtLaeuft) { window.gesichtLaeuft = true; window.gesicht.play('State Machine 1'); }
-  }
   inst.viewModel('Nord').number('hintenGroesse').value = f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0);
   const p = schwenk((f - 247) / 51);
   inst.string('datum').value = D.datum;   // steht von Anfang an da
@@ -212,7 +201,7 @@ window.zaehl = f => {
 // Vorlauf (nicht im Video): kurz laufen lassen, damit das Rive-Logo verschwindet, dann von vorn starten
 window.vorlauf = () => {
   for (let i = 0; i < 180; i++) __step(1000 / 60);
-  r.stop(); r.play('State Machine 1'); if (window.gesicht) window.gesicht.stop(); window.__t = 0; zaehl(0); effekt(0);
+  r.stop(); r.play('State Machine 1'); window.__t = 0; zaehl(0); effekt(0);
 };
 window.bild = (i, ms) => { const s = i >= D.kuerzenAb ? D.kuerzen : 0; if (D.kuerzen && i === D.kuerzenAb) __step(ms * D.kuerzen); zaehl(i + 1 + s); __step(ms); effekt(i + s); };
 </script></body></html>"""
@@ -292,7 +281,6 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten.update(effekte.daten(effekte_namen))
     daten["tinte"] = "#0B1A52" if dunkel else "#FFFFFF"
     daten["gleiten"] = tag_symbol in ("Wolke", "Sonne_Wolke")
-    daten["gesicht"] = tag_symbol == "Wolke"    # animiertes Gesicht (Artboard "Gesicht") auf dem grossen weissen Kreis
     kurz = KUERZEN if tag_symbol == "Sonne" and not [x for x in effekte_namen if x not in ("ruhe", "wolken")] else 0   # "ruhe" nur fuer Demos
     daten["kuerzen"], daten["kuerzenAb"] = kurz, KUERZEN_AB
     daten["bilder"] = int(round(sekunden * fps))
