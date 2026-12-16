@@ -18,3 +18,8 @@
   Mazurka Op. 7 Nr. 4, Mazurka Op. 24 Nr. 2, Nocturne Op. 9 Nr. 2, Nocturne Op. 15 Nr. 1 (15,25-s-Ausschnitte)
 - assets/musik/holizna_*.m4a: HoliznaCC0, Lo-fi und Ambient (CC0), Titel im Dateinamen (15,25-s-Ausschnitte)
 - assets/atmo/donner.m4a: mit earshot erzeugt (thunder/crack, clap, roll), frei verwendbar; je ein Schlag pro Blitz (Bild 66 bis 100)
+
+## Anlass-Musik (Aufnahmen alle CC0, freesound.org/s/<Nr.>/)
+- assets/musik/grusel_halloween.m4a: MusicByMisterbates, "Spooky Halloween Soundtrack", Nr. 677436 (erste 15,25 s)
+- assets/musik/kirmes_orgel.m4a: Breviceps, "Street organ", Nr. 644832 (ab 45,9 s)
+- assets/musik/grusel_freitag13.m4a: TheGloomWorker, Spieluhr Nr. 546072; knarrende Tuer Nr. 320327; Katze: itinerantmonk108, Nr. 725686

@@ -576,6 +576,17 @@ def natur_atmo(jahreszeit, th, tag=None, mit_musik=False):
     return "voegel" if jahreszeit in ("fruehling", "sommer") else "wind"
 
 
+def sondermusik(tag):
+    """Eigene Musik: Grusel an Halloween (31.10.) und Freitag dem 13., Kirmesorgel freitags bis sonntags im DOM."""
+    if (tag.month, tag.day) == (10, 31):
+        return "grusel_halloween"
+    if tag.day == 13 and tag.weekday() == 4:
+        return "grusel_freitag13"
+    if dom(tag) and tag.weekday() >= 4:
+        return "kirmes_orgel"
+    return ""
+
+
 def tonspuren(tag, th=None, sym=None, schneewind=False):
     """Fassung und Stueck fuer einen Tag: je drei Tage jede Fassung einmal, in zufaelliger Reihenfolge.
     In den Fassungen mit Atmo kommt abwechselnd die eigene Hafen-Tonspur oder die Atmo zu Wetter und Jahreszeit
@@ -604,6 +615,10 @@ def tonspuren(tag, th=None, sym=None, schneewind=False):
         if tag.month == 12 and tag.day == 31:
             stueck = SILVESTER
         spuren.append(ROOT / "assets/musik" / f"{stueck}.m4a")
+
+    sonder = sondermusik(tag)
+    if sonder:   # Anlass-Musik ersetzt Hafen-Tonspur, Natur-Atmo und Tagesmusik; die Swooshes bleiben
+        spuren = [ROOT / "assets/ton/swooshes.m4a", ROOT / "assets/musik" / f"{sonder}.m4a"]
 
     if th == "Gewitter":   # Donner folgt den drei Blitzen (Bild 66 bis 100), immer dabei
         spuren.append(ROOT / "assets/atmo/donner.m4a")

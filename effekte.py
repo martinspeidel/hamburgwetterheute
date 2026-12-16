@@ -586,7 +586,7 @@ window.effekt = i => {
   }
   // Freitag der 13.: eine schwarze Katze laeuft von links nach rechts durchs Bild
   if (D.katze) {
-    const x = -200 + 1.6 * i, y = 1800, t = i * 0.16;
+    const x = -200 + 1.6 * i, y = 1836, t = i * 0.16;   // Pfoten auf dem unteren Rand
     sx.fillStyle = '#0B0B10'; sx.strokeStyle = '#0B0B10'; sx.lineCap = 'round';
     for (const [bx, ph] of [[-62, 0], [-34, Math.PI], [42, Math.PI * 0.5], [70, Math.PI * 1.5]])
       linie([[x + bx, y + 10], [x + bx + 22 * Math.sin(t + ph), y + 78 - 9 * Math.max(0, Math.cos(t + ph))]], 17);
