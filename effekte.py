@@ -161,7 +161,7 @@ def daten(namen):
             "boeen": boeen() if "boeen" in namen else [],
             "weg": FLUGZEUG if "boeen" in namen else [],
             "blitze": blitzfolgen() if "blitz" in namen else [],
-            "raketen": raketen() if "feuerwerk" in namen else [],
+            "raketen": raketen() if "feuerwerk" in namen or "alster" in namen else [],
             "konfetti": konfetti(35) if "einheit" in namen else konfetti() if "konfetti" in namen else [],
             "kf": ["#1A1A1A", "#DD0000", "#FFCE00"] if "einheit" in namen else None,
             "sorte": sorte, "dinge": dinge(sorte) if sorte else [],
@@ -170,6 +170,8 @@ def daten(namen):
             "frost": frostkristalle() if "frost" in namen else [],
             "moewen": moewen() if "moewen" in namen else [],
             "lichter": "lichter" in namen,
+            "flut": "sturmflut" in namen, "hafen": "hafen" in namen,
+            **{n: n in namen for n in ("mai", "bollerwagen", "halloween", "dom", "alster", "katze")},
             "dampf": "dampf" in namen,
             "schnuppen": sternschnuppen() if "sternschnuppen" in namen else [],
             "kopf": "kopf" in namen,
@@ -463,6 +465,135 @@ window.effekt = i => {
       sx.restore();
     }
     sx.globalAlpha = 1;
+  }
+  // Wellenband: flache Flaeche mit Sinuskante bis zum unteren Rand
+  const welle = (y, hoehe, laenge, tempo, farbe) => {
+    sx.fillStyle = farbe; sx.beginPath(); sx.moveTo(0, 1920);
+    for (let x = 0; x <= 1080; x += 12) sx.lineTo(x, y + hoehe * Math.sin(TAU * (x + tempo * i) / laenge));
+    sx.lineTo(1080, 1920); sx.fill();
+  };
+  // Sturmflut: das Wasser steigt in den ersten Sekunden von unten bis knapp unter die Quellenzeile
+  if (D.flut) {
+    const q = Math.min(1, i / 240), steig = (1 - Math.cos(Math.PI * q)) / 2, y = 1960 - 310 * steig;
+    welle(y, 22, 620, -3.2, 'rgba(120,170,200,0.55)');
+    welle(y + 55, 28, 480, 4.1, 'rgba(62,118,156,0.80)');
+    welle(y + 125, 24, 390, -5.2, 'rgb(30,76,112)');
+  }
+  // Hafengeburtstag: Wimpelketten oben, unten Wasser mit Segelschiff und Schlepper
+  if (D.hafen) {
+    const FARBEN = ['#D8322A', '#FFFFFF', '#1F4E9E', '#FFD23F'];
+    [[-40, 40, 540, 140, 0], [540, 140, 1120, 30, 1]].forEach(([x0, y0, x1, y1, start], n) => {
+      const mx = (x0 + x1) / 2, my = Math.max(y0, y1) + 90;
+      const punkt = q => [(1 - q) * (1 - q) * x0 + 2 * q * (1 - q) * mx + q * q * x1, (1 - q) * (1 - q) * y0 + 2 * q * (1 - q) * my + q * q * y1];
+      for (let m = 0; m < 9; m++) {
+        const [ax, ay] = punkt((m + 0.12) / 9), [bx, by] = punkt((m + 0.82) / 9);
+        const an = Math.min(1, Math.max(0, (i - 10 - (n * 9 + m) * 3) / 12)), wehen = 9 * Math.sin(i * 0.07 + m * 0.9 + n * 2);
+        sx.fillStyle = FARBEN[(m + start) % 4];
+        POLY([[ax, ay], [bx, by], [(ax + bx) / 2 + wehen, (ay + by) / 2 + 74 * an]]);
+      }
+      sx.strokeStyle = '#FFFFFF'; sx.lineWidth = 4; sx.beginPath(); sx.moveTo(x0, y0); sx.quadraticCurveTo(mx, my, x1, y1); sx.stroke();
+    });
+    // Schiffe schaukeln und fahren langsam, hinter der vorderen Welle
+    const boot = (x, y, art) => {
+      sx.save(); sx.translate(x, y + 6 * Math.sin(i * 0.045 + art * 2)); sx.rotate(0.025 * Math.sin(i * 0.04 + art)); sx.scale(0.74, 0.74);
+      if (art === 0) {        // Dreimaster
+        sx.fillStyle = '#FFFFFF';   // drei Segel: in der Mitte das groessere
+        for (const [mx, h, br] of [[-88, 118, 36], [0, 186, 52], [88, 118, 36]]) POLY([[mx, -h - 14], [mx + br, -14], [mx - br, -14]]);
+        sx.fillStyle = '#10203A'; POLY([[-150, -10], [150, -10], [108, 34], [-112, 34]]);
+      } else {                // Schlepper
+        sx.fillStyle = '#10203A'; POLY([[-90, -4], [96, -16], [70, 30], [-72, 30]]);
+        sx.fillStyle = '#FFFFFF'; sx.fillRect(-48, -46, 80, 40); sx.fillStyle = '#D8322A'; sx.fillRect(-18, -78, 26, 32);
+      }
+      sx.restore();
+    };
+    welle(1790, 12, 420, -1.6, 'rgba(62,118,156,0.85)');
+    boot(120 + 0.55 * i, 1776, 0);
+    boot(1060 - 0.6 * i, 1822, 1);
+    welle(1822, 16, 340, 2.4, 'rgb(30,76,112)');
+  }
+  const kreis = (x, y, r) => { sx.beginPath(); sx.arc(x, y, r, 0, TAU); sx.fill(); };
+  const oval = (x, y, rx, ry, rot = 0) => { sx.beginPath(); sx.ellipse(x, y, rx, ry, rot, 0, TAU); sx.fill(); };
+  const linie = (pts, breite) => { sx.lineWidth = breite; sx.beginPath(); pts.forEach(([a, b], n) => sx[n ? 'lineTo' : 'moveTo'](a, b)); sx.stroke(); };
+  const rein = (start, dauer = 20) => Math.min(1, Math.max(0, (i - start) / dauer));
+  // 1. Mai: Girlande in Maigruen, dazu treibende Blaetter
+  if (D.mai) {
+    const G = ['#7BC043', '#FFFFFF', '#4E9A3A', '#C6E377'];
+    [[-40, 40, 540, 140], [540, 140, 1120, 30]].forEach(([x0, y0, x1, y1], n) => {
+      const mx = (x0 + x1) / 2, my = Math.max(y0, y1) + 90;
+      const punkt = q => [(1 - q) * (1 - q) * x0 + 2 * q * (1 - q) * mx + q * q * x1, (1 - q) * (1 - q) * y0 + 2 * q * (1 - q) * my + q * q * y1];
+      for (let m = 0; m < 9; m++) {
+        const [ax, ay] = punkt((m + 0.12) / 9), [bx, by] = punkt((m + 0.82) / 9);
+        sx.fillStyle = G[(m + n) % 4];
+        POLY([[ax, ay], [bx, by], [(ax + bx) / 2 + 9 * Math.sin(i * 0.07 + m), (ay + by) / 2 + 74 * rein(10 + (n * 9 + m) * 3, 12)]]);
+      }
+      sx.strokeStyle = '#FFFFFF'; sx.lineWidth = 4; sx.beginPath(); sx.moveTo(x0, y0); sx.quadraticCurveTo(mx, my, x1, y1); sx.stroke();
+    });
+    for (let k = 0; k < 18; k++) {
+      const y = ((k * 397 + i * (2 + k % 3)) % 2100) - 100, x = (k * 263) % 1080 + 60 * Math.sin(i * 0.025 + k);
+      sx.fillStyle = G[k % 2 ? 0 : 2]; oval(x, y, 20, 10, i * 0.02 + k);
+    }
+  }
+  // Himmelfahrt: Bollerwagen rollt unten ueber die Wiese
+  if (D.bollerwagen) {
+    welle(1850, 10, 700, 0, '#3F7D3A');
+    const x = -260 + 1.75 * i, y = 1800 + 3 * Math.sin(i * 0.3);
+    sx.fillStyle = '#2E7D4F';
+    for (let k = 0; k < 5; k++) { sx.fillRect(x - 92 + k * 40, y - 72, 24, 50); sx.fillRect(x - 86 + k * 40, y - 96, 12, 26); }
+    sx.fillStyle = '#B4753C'; POLY([[x - 118, y - 40], [x + 118, y - 40], [x + 102, y + 28], [x - 102, y + 28]]);
+    sx.fillStyle = '#8A5526'; sx.fillRect(x - 112, y - 14, 224, 8);
+    sx.strokeStyle = '#3A2A1C'; sx.lineCap = 'round'; linie([[x + 112, y + 10], [x + 190, y - 50]], 9); linie([[x + 176, y - 62], [x + 206, y - 40]], 9);
+    for (const rx of [x - 72, x + 72]) {
+      sx.fillStyle = '#2B2B2B'; kreis(rx, y + 40, 32); sx.fillStyle = '#D9B98C'; kreis(rx, y + 40, 12);
+      sx.strokeStyle = '#D9B98C'; const w = 1.75 * i / 32;
+      for (let s = 0; s < 3; s++) { const a = w + s * Math.PI / 3; linie([[rx - 24 * Math.cos(a), y + 40 - 24 * Math.sin(a)], [rx + 24 * Math.cos(a), y + 40 + 24 * Math.sin(a)]], 4); }
+    }
+  }
+  // Halloween: Kuerbisse unten
+  if (D.halloween) {
+    [[190, 1], [420, 0.7], [870, 1.12]].forEach(([x, g], n) => {
+      const q = rein(20 + n * 14), s = g * (1 - Math.pow(1 - q, 3));
+      sx.save(); sx.translate(x, 1920); sx.scale(s, s); sx.translate(0, -76);   // sitzen auf dem unteren Rand
+      sx.fillStyle = '#4E7A32'; sx.fillRect(-9, -108, 18, 34);
+      sx.fillStyle = '#E8721C'; oval(-46, 0, 58, 76); oval(46, 0, 58, 76); sx.fillStyle = '#F58A2A'; oval(0, 0, 60, 82);
+      sx.fillStyle = '#3A1E05'; POLY([[-46, -14], [-18, -14], [-32, -40]]); POLY([[18, -14], [46, -14], [32, -40]]);
+      POLY([[-52, 16], [-30, 30], [-16, 20], [0, 34], [16, 20], [30, 30], [52, 16], [30, 52], [-30, 52]]);
+      sx.restore();
+    });
+  }
+  // Dom: Riesenrad dreht sich unten rechts
+  if (D.dom) {
+    const cx = 860, cy = 1724, r = 122, w = i * 0.008, F = ['#D8322A', '#FFD23F', '#3BCEAC', '#4EA8FF'];
+    sx.strokeStyle = '#FFFFFF'; sx.lineCap = 'round';
+    linie([[cx - 90, 1920], [cx, cy], [cx + 90, 1920]], 10);
+    sx.lineWidth = 7; sx.beginPath(); sx.arc(cx, cy, r, 0, TAU); sx.stroke();
+    for (let k = 0; k < 10; k++) {
+      const a = w + k * TAU / 10, px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+      sx.strokeStyle = '#FFFFFF'; linie([[cx, cy], [px, py]], 3);
+      sx.fillStyle = F[k % 4]; sx.beginPath(); sx.roundRect(px - 18, py - 2, 36, 28, [4, 4, 14, 14]); sx.fill();
+    }
+    sx.fillStyle = '#FFFFFF'; kreis(cx, cy, 14);
+  }
+  // Alstervergnuegen: Segelboote auf der Alster, das Feuerwerk kommt von den Raketen
+  if (D.alster) {
+    welle(1815, 9, 380, -1.3, 'rgba(62,118,156,0.9)');
+    [[150, 1.1, 1], [520, 0.7, 0.75], [900, -0.8, 0.9]].forEach(([x0, v, g], n) => {
+      sx.save(); sx.translate(x0 + v * i, 1808 + 5 * Math.sin(i * 0.05 + n)); sx.scale(g, g); sx.rotate(0.03 * Math.sin(i * 0.04 + n));
+      sx.fillStyle = '#FFFFFF'; POLY([[0, -138], [52, -16], [-48, -16]]);
+      sx.fillStyle = '#10203A'; POLY([[-70, -8], [78, -8], [52, 20], [-52, 20]]);
+      sx.restore();
+    });
+    welle(1838, 12, 330, 2, 'rgb(30,76,112)');
+  }
+  // Freitag der 13.: eine schwarze Katze laeuft von links nach rechts durchs Bild
+  if (D.katze) {
+    const x = -200 + 1.6 * i, y = 1800, t = i * 0.16;
+    sx.fillStyle = '#0B0B10'; sx.strokeStyle = '#0B0B10'; sx.lineCap = 'round';
+    for (const [bx, ph] of [[-62, 0], [-34, Math.PI], [42, Math.PI * 0.5], [70, Math.PI * 1.5]])
+      linie([[x + bx, y + 10], [x + bx + 22 * Math.sin(t + ph), y + 78 - 9 * Math.max(0, Math.cos(t + ph))]], 17);
+    sx.lineWidth = 17; sx.beginPath(); sx.moveTo(x - 80, y - 8); sx.quadraticCurveTo(x - 168, y - 14, x - 134 + 18 * Math.sin(i * 0.07), y - 112); sx.stroke();
+    oval(x, y, 92, 42); kreis(x + 98, y - 40, 40);
+    POLY([[x + 66, y - 60], [x + 72, y - 106], [x + 98, y - 76]]); POLY([[x + 102, y - 78], [x + 130, y - 104], [x + 132, y - 58]]);
+    if (i % 150 > 8) { sx.fillStyle = '#FFD23F'; oval(x + 100, y - 44, 7, 9); oval(x + 122, y - 44, 7, 9); }
   }
   // Moewen: weisse Fluegelschlaege ziehen durchs Bild
   for (const [y, x0, v, s, ph, dir] of D.moewen) {

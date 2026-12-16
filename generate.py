@@ -275,9 +275,62 @@ def besonderer_tag(tag):
     return next((name for wann, name in anlaesse if wann == tag), "")
 
 
+# Termine laut hamburg.de, jedes Jahr neu eintragen (kein festes Datum)
+HAFENGEBURTSTAG = {2027: (5, 6, 9)}   # Jahr: (Monat, erster Tag, letzter Tag)
+
+
+def hafengeburtstag(tag):
+    m, von, bis = HAFENGEBURTSTAG.get(tag.year, (0, 0, 0))
+    return tag.month == m and von <= tag.day <= bis
+
+
 def anlass(tag):
-    """Text neben dem Datum: erst der gesetzliche Feiertag, sonst ein besonderer Tag."""
-    return feiertag(tag) or besonderer_tag(tag)
+    """Text neben dem Datum: Hafengeburtstag, sonst der gesetzliche Feiertag, sonst ein besonderer Tag."""
+    return "Hafengeburtstag" if hafengeburtstag(tag) else termin(tag) or feiertag(tag) or besonderer_tag(tag)
+
+
+# Termine ohne festes Datum: erst eintragen, wenn der Veranstalter sie bestaetigt hat, z. B. date(2027, 8, 27): "Alstervergnügen"
+TERMINE = {}   # date -> Name
+# Hamburger DOM laut hamburg.de: (Jahr, Monat, Tag) von bis; jedes Jahr neu eintragen
+DOM = [((2027, 3, 19), (2027, 4, 18)), ((2027, 7, 23), (2027, 8, 29)), ((2027, 11, 5), (2027, 12, 5))]
+
+
+def termin(tag):
+    return TERMINE.get(tag, "")
+
+
+def dom(tag):
+    """"Fruehlingsdom", "Sommerdom" oder "Winterdom", solange der DOM laeuft, sonst ''."""
+    if not any(von <= (tag.year, tag.month, tag.day) <= bis for von, bis in DOM):
+        return ""
+    return "Frühlingsdom" if tag.month < 6 else "Sommerdom" if tag.month < 10 else "Winterdom"
+
+
+# Sturmflut: amtliche Wasserstandsvorhersage des BSH fuer St. Pauli (CC BY 4.0)
+PEGEL_URL = "https://wasserstand.bsh.de/data/nordsee/DE__508P.json"
+STURMFLUT_CM = 150   # laut BSH ab 1,5 m ueber dem mittleren Hochwasser
+
+
+def sturmflut_aus(pegel, heute):
+    """(Uhrzeit, Meter ueber dem mittleren Hochwasser) des hoechsten Hochwassers am Tag, wenn Sturmflut, sonst None."""
+    mhw = pegel["mean_high_water"]
+    werte = [(h["forecast"]["value"], h["event_timestamp"][11:16]) for h in pegel["high_water_low_water"]
+             if h["event"] == "HW" and h["event_timestamp"].startswith(heute) and (h.get("forecast") or {}).get("value")]
+    if not werte:
+        return None
+    cm, zeit = max(werte)
+    return (zeit, (cm - mhw) / 100) if cm - mhw >= STURMFLUT_CM else None
+
+
+def hole_sturmflut(heute):
+    """Faellt die Abfrage aus, erscheint der Post trotzdem, nur ohne Sturmflut-Hinweis."""
+    try:
+        req = urllib.request.Request(PEGEL_URL, headers={"User-Agent": "hamburg-wetter-reel"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return sturmflut_aus(json.load(r), heute)
+    except Exception as e:
+        print("Pegel nicht abrufbar:", e, file=sys.stderr)
+        return None
 
 
 def hole_daten(nur_hamburg=False):
@@ -565,6 +618,9 @@ ANLASS_EFFEKT = {
     "Frühlingsanfang": ["bluetenblaetter"], "Herbstanfang": ["herbst"], "Erntedank": ["ernte"], "Winteranfang": ["kristalle"],
     "1. April": ["kopf"], "Tag des Kaffees": ["kaffee", "dampf"], "Tag der Einheit": ["einheit"],
     "Sommerzeit": ["uhr+"], "Winterzeit": ["uhr-"],
+    "Hafengeburtstag": ["hafen"],
+    "Tag der Arbeit": ["mai"], "Christi Himmelfahrt": ["bollerwagen"],
+    "Reformationstag": ["halloween"], "Alstervergnügen": ["alster"], "Freitag der 13.": ["katze"],
 }
 SCHNUPPEN_TAGE = {(1, 3), (4, 22), (8, 12), (10, 21), (11, 17), (12, 14)}   # Quadrantiden, Lyriden, Perseiden, Orioniden, Leoniden, Geminiden
 
@@ -652,18 +708,29 @@ def main():
         th = ("Sturm" if a.sturm else a.thema or sym) if a.demo else waehle_thema(sym, mitte["tmin"], mitte["tmax"], mitte["wind"])
         schnee = (a.thema in ("Schnee",)) if a.demo else mitte["schnee"]
         namen = a.effekt.split(',') if a.demo and a.effekt else effekte_fuer(sym, th, fest, mitte['tmin'], jetzt.date(), 40 if a.sturm else mitte["wind"])
+        flut = None if a.demo else hole_sturmflut(heute)
+        if flut:   # zusaetzlich zum Wetter
+            namen = namen + ["sturmflut"]
+        ist_dom = "" if a.demo else dom(jetzt.date())
+        if ist_dom:   # laeuft wochenlang, deshalb zusaetzlich zum Wetter
+            namen = namen + ["dom"]
         schneewind = "schnee" in namen and "windig" in namen
         ton = tonspuren(jetzt.date(), th, sym, schneewind)
         bg = "Schnee_wind" if schneewind else f"Sturm_{sym}" if th == "Sturm" and sym == "Regen" else th    # Farbverlauf
         print("Ton:", " ".join(t.name for t in ton))
         render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
-                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, bg), dunkel=thema(bg)[2], feiertag=fest, zahl_weiss=not thema(bg)[2], hintergrund=thema(bg)[:2],
+                    sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, bg), dunkel=thema(bg)[2], feiertag="Sturmflut" if flut else fest or ist_dom, zahl_weiss=not thema(bg)[2], hintergrund=thema(bg)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",
                     effekte_namen=namen)
     else:
         render(baue_svg(daten), OUT / "wetter.png", OUT / "wetter.mp4")
-    (OUT / "caption.txt").write_text(baue_caption(daten, datetime.now(TZ)), encoding="utf-8")
+    text = baue_caption(daten, datetime.now(TZ))
+    if flut:
+        hoehe = f"{flut[1]:.1f}".replace(".", ",")
+        text = (f"🌊 Sturmflut: Hochwasser in St. Pauli gegen {flut[0]} Uhr, etwa {hoehe} m über dem mittleren Hochwasser. "
+                f"Maßgeblich sind die aktuellen Warnungen. Quelle: BSH (CC BY 4.0)\n\n" + text)
+    (OUT / "caption.txt").write_text(text, encoding="utf-8")
     print("OK", OUT / "wetter.mp4")
 
 
