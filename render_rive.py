@@ -13,7 +13,8 @@ ROOT = Path(__file__).parent
 ZEIT_KEY = {6: "Altona", 12: "Mitte", 16: "Eimsbuettel", 20: "Bergedorf", 23: "Wandsbek"}
 TAG_KEY = "Nord"   # grosses Icon oben (Tageswetter)
 SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4, "Gewitter": 5,
-              "Nebel": 6, "Mond": 7, "Schneeregen": 8}
+              "Nebel": 6, "Mond": 7, "Schneeregen": 8,
+              "Nieselregen": 9, "Starkregen": 10}   # nur in der Tagesleiste, je nach Regenmenge
 FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 15.25
@@ -267,7 +268,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     from playwright.sync_api import sync_playwright
     if len(satz) > MAX_SATZ or "\n" in satz:
         raise RuntimeError(f"Satz passt nicht in eine Zeile ({len(satz)} Zeichen, max {MAX_SATZ}): {satz!r}")
-    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["symbol"]], "temp": z["temp"], **tinten(dunkel)} for h, z in zeiten.items()}
+    orte = {ZEIT_KEY[h]: {"symbol": SYMBOL_IDX[z["ereignis"] if z["symbol"] == "Regen" and z.get("ereignis") in ("Nieselregen", "Starkregen") else z["symbol"]], "temp": z["temp"], **tinten(dunkel)} for h, z in zeiten.items()}
     orte[TAG_KEY] = {"symbol": SYMBOL_IDX[tag_symbol], "temp": "", **tinten(dunkel)}
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
     textfarben = {"feiertagFarbe": GELB if gelb and not dunkel else tinten(dunkel)["tinte"],

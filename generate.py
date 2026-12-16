@@ -125,12 +125,26 @@ EREIGNIS = {"thunderstorm": "Gewitter", "hail": "Hagel", "sleet": "Schneeregen",
 STURMBOE = 62   # km/h, ab Windstaerke 8
 
 
-def ereignis(h):
-    """Ein Wort fuer die Stunde; Gewitter geht vor Sturm, Sturm vor Niederschlag."""
-    if h["icon"] != "thunderstorm" and (h["icon"] == "wind" or (h.get("wind_gust_speed") or 0) >= STURMBOE):
-        return "Sturm"
-    return EREIGNIS.get(h["icon"], "")
+NIESEL_MM, STARK_MM = 0.5, 4.0   # Regenmenge in der Stunde
+GLAETTE_GRAD = 1.0               # bis hier kann Naesse gefrieren (eigene Schaetzung, keine amtliche Warnung)
 
+
+def ereignis(h, davor=()):
+    """Ein Wort fuer die Stunde; Gewitter geht vor Sturm, Sturm vor Glaette, Glaette vor Niederschlag.
+    davor: die Stunden kurz davor, weil auch nach dem Regen noch Glaette herrschen kann. Bei Schneefall bleibt es "Schnee"."""
+    icon = h["icon"]
+    if icon != "thunderstorm" and (icon == "wind" or (h.get("wind_gust_speed") or 0) >= STURMBOE):
+        return "Sturm"
+    temp, mm = h.get("temperature"), h.get("precipitation")
+    if icon not in ("thunderstorm", "hail", "snow") and temp is not None and temp <= GLAETTE_GRAD:
+        if icon in ("rain", "sleet") or any((v.get("precipitation") or 0) > 0 for v in (h, *davor)):
+            return "Glätte"
+    if icon == "rain" and mm is not None:
+        if mm <= NIESEL_MM:
+            return "Nieselregen"
+        if mm >= STARK_MM:
+            return "Starkregen"
+    return EREIGNIS.get(icon, "")
 
 
 def hole_zeiten(heute):
@@ -151,7 +165,7 @@ def hole_zeiten(heute):
         if not (-30 <= h["temperature"] <= 42):
             raise RuntimeError(f"Unplausible Temperatur um {std} Uhr: {h['temperature']}")
         zeiten[std] = {"symbol": SYMBOL_ZEIT[h["icon"]], "temp": fmt(h["temperature"]), "grad": h["temperature"],
-                       "ereignis": ereignis(h)}
+                       "ereignis": ereignis(h, [stunden[i] for i in range(std - 3, std) if i in stunden])}
     return zeiten
 
 
