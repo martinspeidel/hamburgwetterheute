@@ -1,3 +1,7 @@
 out/
 __pycache__/
 *.pyc
+# lizenzierte Swooshes: nur verschluesselt ins Repository (verschluesseln.py)
+assets/ton/swooshes.m4a
+assets/ton/spur.m4a
+assets/ton/atmo_leise.m4a

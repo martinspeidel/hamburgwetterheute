@@ -20,8 +20,8 @@
 - assets/atmo/donner.m4a: mit earshot erzeugt (thunder/crack, clap, roll), frei verwendbar; je ein Schlag pro Blitz (Bild 66 bis 100)
 
 ## Anlass-Musik (Aufnahmen alle CC0, freesound.org/s/<Nr.>/)
-- assets/musik/grusel_halloween.m4a: MusicByMisterbates, "Spooky Halloween Soundtrack", Nr. 677436 (erste 15,25 s)
-- assets/musik/kirmes_orgel.m4a: Breviceps, "Street organ", Nr. 644832 (ab 45,9 s)
+- assets/musik/grusel_halloween.m4a: HoliznaCC0, "CobWebs" (CC0, ab 15 s), https://freemusicarchive.org/music/holiznacc0/horseless-headman-halloween-beats/
+- assets/musik/kirmes_orgel.m4a: Ohrwurm, "Orchestrion Popper Roland" (Technik-Museum Speyer, Musik laut Aufnehmendem GEMA-frei), Nr. 64475 (ab 30 s)
 - assets/musik/grusel_freitag13.m4a: TheGloomWorker, Spieluhr Nr. 546072; knarrende Tuer Nr. 320327; Katze: itinerantmonk108, Nr. 725686
 
 ## Weitere Musik (CC0, je 15,25 s ab 10 s, regen_noneed ab 50 s)

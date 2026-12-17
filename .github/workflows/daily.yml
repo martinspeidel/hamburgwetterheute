@@ -55,6 +55,15 @@ jobs:
           python -m playwright install --with-deps chromium
           sudo apt-get install -y ffmpeg
 
+      - name: Tonspuren mit den lizenzierten Swooshes entschluesseln
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          SWOOSH_KEY: ${{ secrets.SWOOSH_KEY }}
+        run: |
+          for f in assets/ton/*.m4a.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SWOOSH_KEY -in "$f" -out "${f%.enc}"
+          done
+
       - name: Daten holen, pruefen, Video bauen
         if: steps.zeit.outputs.go == 'true'
         run: python generate.py
