@@ -116,7 +116,7 @@ def hole_ort(lat, lon, heute):
             sum(winde) / len(winde), tages_niederschlag(feuchten), ueberwiegend_schnee(tag_h))
 
 
-SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Wolke"})
+SYMBOL_ZEIT = dict(SYMBOL, **{"clear-night": "Mond", "partly-cloudy-night": "Mond_Wolke"})
 ZEITEN = (6, 12, 16, 20, 23)
 HAMBURG_LAT, HAMBURG_LON = 53.551, 9.994
 # Besondere Ereignisse fuer die Spalte neben Morgen, Mittag ...; Sonne und Wolken bleiben leer

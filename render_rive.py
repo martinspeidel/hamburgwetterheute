@@ -14,7 +14,7 @@ ZEIT_KEY = {6: "Altona", 12: "Mitte", 16: "Eimsbuettel", 20: "Bergedorf", 23: "W
 TAG_KEY = "Nord"   # grosses Icon oben (Tageswetter)
 SYMBOL_IDX = {"Sonne": 0, "Sonne_Wolke": 1, "Wolke": 2, "Regen": 3, "Schnee": 4, "Gewitter": 5,
               "Nebel": 6, "Mond": 7, "Schneeregen": 8,
-              "Nieselregen": 9, "Starkregen": 10}   # nur in der Tagesleiste, je nach Regenmenge
+              "Nieselregen": 9, "Starkregen": 10, "Mond_Wolke": 11}   # nur in der Tagesleiste, je nach Regenmenge
 FPS = 60
 MAX_SATZ = 30   # Zeichen: so viel passt bei 53 pt in die 904 px breite Zeile
 SEKUNDEN = 15.25
@@ -48,7 +48,7 @@ TEMP_GROESSE = 64   # Gradzahlen in der Liste
 TAG_GROESSE = 144   # grosse Tagestemperatur
 # Linke Tintenkante jedes Icons in seinem 140er-Feld (fuer das grosse Icon: buendig bei x = 88)
 ICON_KANTE = {"Sonne": 33.6, "Sonne_Wolke": 25.4, "Wolke": 19.7, "Regen": 21.9, "Schnee": 21.9, "Gewitter": 21.9,
-              "Nebel": 22.6, "Mond": 35.7, "Schneeregen": 21.9}
+              "Nebel": 22.6, "Mond": 35.7, "Schneeregen": 21.9, "Mond_Wolke": 25.4}
 
 
 NAVY = (0x0B, 0x1A, 0x52)
