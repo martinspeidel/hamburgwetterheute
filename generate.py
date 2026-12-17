@@ -127,10 +127,11 @@ STURMBOE = 62   # km/h, ab Windstaerke 8
 
 NIESEL_MM, STARK_MM = 0.5, 4.0   # Regenmenge in der Stunde
 GLAETTE_GRAD = 1.0               # bis hier kann Naesse gefrieren (eigene Schaetzung, keine amtliche Warnung)
+HITZE_GRAD, EXTREMHITZE_GRAD = 30, 35   # gemessene Temperatur der Stunde (eigene Schwellen, keine amtliche Warnung)
 
 
 def ereignis(h, davor=()):
-    """Ein Wort fuer die Stunde; Gewitter geht vor Sturm, Sturm vor Glaette, Glaette vor Niederschlag.
+    """Ein Wort fuer die Stunde; Gewitter geht vor Sturm, Sturm vor Glaette, Glaette vor Niederschlag, Hitze nur sonst.
     davor: die Stunden kurz davor, weil auch nach dem Regen noch Glaette herrschen kann. Bei Schneefall bleibt es "Schnee"."""
     icon = h["icon"]
     if icon != "thunderstorm" and (icon == "wind" or (h.get("wind_gust_speed") or 0) >= STURMBOE):
@@ -144,7 +145,10 @@ def ereignis(h, davor=()):
             return "Nieselregen"
         if mm >= STARK_MM:
             return "Starkregen"
-    return EREIGNIS.get(icon, "")
+    wort = EREIGNIS.get(icon, "")
+    if wort or temp is None or round(temp) < HITZE_GRAD:
+        return wort
+    return "Extremhitze" if round(temp) >= EXTREMHITZE_GRAD else "Hitze"
 
 
 def hole_zeiten(heute):

@@ -190,7 +190,8 @@ window.zaehl = f => {
   inst.string('tagesTemp').value = jetzt;
   // im Vorspann mittig (nach dem Endwert), und der Trennstrich bleibt beim Zaehlen stehen: die Schrift ist
   // rechtsbuendig, also wandert die rechte Kante mit der Breite von "/ Hoechstwert"
-  const ganz = t => breite(t, 144, -2, 'Gradschrift'), rechts = t => ganz(t.slice(t.indexOf('/')));
+  // zehnfach gross gemessen: unter Linux (GitHub) rundet der Browser die Zeichenbreiten, der Strich wackelte sonst um 1 px
+  const ganz = t => breite(t, 1440, -20, 'Gradschrift') / 10, rechts = t => ganz(t.slice(t.indexOf('/')));
   inst.number('tempDx').value = ((ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 + rechts(jetzt) - rechts(D.tagesTemp)) * (1 - p);
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
