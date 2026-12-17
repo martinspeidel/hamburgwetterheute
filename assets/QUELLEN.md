@@ -23,3 +23,10 @@
 - assets/musik/grusel_halloween.m4a: MusicByMisterbates, "Spooky Halloween Soundtrack", Nr. 677436 (erste 15,25 s)
 - assets/musik/kirmes_orgel.m4a: Breviceps, "Street organ", Nr. 644832 (ab 45,9 s)
 - assets/musik/grusel_freitag13.m4a: TheGloomWorker, Spieluhr Nr. 546072; knarrende Tuer Nr. 320327; Katze: itinerantmonk108, Nr. 725686
+
+## Weitere Musik (CC0, je 15,25 s ab 10 s, regen_noneed ab 50 s)
+- assets/musik/ukulele_*.m4a: Monplaisir, "Relaxing Ukulele" (Red Hair, Blue Sky / Hop / On the road), https://archive.org/details/Monplaisir-RelaxingUkulele
+- assets/musik/regen_*.m4a: Monplaisir, "Fifty seconds of rain" (Waves / No need to), https://archive.org/details/Monplaisir-FiftySecondsOfRain
+- assets/musik/winter_*.m4a: Loyalty Freak Music, "Holiday Season Songs" (Winter's Chillwave / Snow Cakes with friends), https://archive.org/details/loyalty-freak-music-holiday-season-songs
+- assets/musik/sommer_cliffroad.m4a: Komiku, "Cliff Road Chill", https://archive.org/details/komiku-cliff-road-chill
+- assets/musik/sturm_wind.m4a: Komiku, "Tale on the Late" (The Wind), https://archive.org/details/Komiku-TaleOnTheLate

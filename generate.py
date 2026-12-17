@@ -549,12 +549,16 @@ WEIHNACHT = ("weihnacht_wintery", "holizna_weihnacht_angels", "holizna_weihnacht
 SILVESTER = "holizna_silvester_auld_lang_syne"
 NOCTURNES = ("chopin_nocturne_9_2", "chopin_nocturne_15_1")
 MAZURKEN = ("chopin_mazurka_7_4", "chopin_mazurka_24_2")
-WINTER = ("klavier_sonate7", "klavier_sonate4") + GITARREN + NOCTURNES + holizna("winter") + holizna("natur")
+WINTER = (("klavier_sonate7", "klavier_sonate4") + GITARREN + NOCTURNES + holizna("winter") + holizna("natur")
+          + ("winter_chillwave", "winter_snowcakes"))
+REGEN = ("regen_waves", "regen_noneed")   # an Regentagen jedes zweite Mal statt des Stuecks der Jahreszeit
+STURM = "sturm_wind"
 MUSIK = {"winter": (WINTER, WINTER),
-         "fruehling": (("mandoline_1", "mandoline_2") + MAZURKEN + holizna("fruehling") + holizna("natur"),) * 2,
-         "sommer": (("gitarre_sommer", "gitarre_blues") + MAZURKEN + holizna("sommer") + holizna("natur"),) * 2,
+         "fruehling": (("mandoline_1", "mandoline_2", "ukulele_hop") + MAZURKEN + holizna("fruehling") + holizna("natur"),) * 2,
+         "sommer": (("gitarre_sommer", "gitarre_blues", "ukulele_redhair", "sommer_cliffroad") + MAZURKEN + holizna("sommer") + holizna("natur"),) * 2,
          # die Melodica-Stuecke haben Pausen und brauchen die Atmo darunter
-         "herbst": (("melodika_1", "melodika_2") + NOCTURNES + holizna("natur"), GITARREN + NOCTURNES + holizna("natur"))}
+         "herbst": (("melodika_1", "melodika_2", "ukulele_road") + NOCTURNES + holizna("natur"),
+                    GITARREN + ("ukulele_road",) + NOCTURNES + holizna("natur"))}
 
 
 def weihnachtszeit(tag):
@@ -610,6 +614,10 @@ def tonspuren(tag, th=None, sym=None, schneewind=False):
     if fassung != "atmo":
         lieder = MUSIK[jahreszeit][fassung == "musik"]
         stueck = lieder[(block + (fassung == 'musik')) % len(lieder)]
+        if th == "Sturm":
+            stueck = STURM
+        elif sym == "Regen" and tag.toordinal() % 2 == 0:
+            stueck = REGEN[tag.toordinal() // 2 % len(REGEN)]
         if weihnachtszeit(tag) and block % 2 == 0:
             stueck = WEIHNACHT[(block // 2 + (fassung == "musik")) % len(WEIHNACHT)]
         if tag.month == 12 and tag.day == 31:

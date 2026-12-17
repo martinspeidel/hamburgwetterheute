@@ -139,7 +139,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
     inst.string('sonnenaufgang').value = D.auf;
     inst.string('sonnenuntergang').value = D.unter;
     inst.string('niederschlagTitel').value = D.niederschlagTitel;
-    inst.string('wind').value = '0';
+    inst.string('wind').value = '0 km/h';
     inst.string('feuchte').value = '0 %';
     inst.number('feuchteFuellung').value = 0;
     inst.number('tempGroesse').value = D.tempGroesse;
@@ -194,7 +194,7 @@ window.zaehl = f => {
   inst.number('tempDx').value = ((ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 + rechts(jetzt) - rechts(D.tagesTemp)) * (1 - p);
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
-  inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
+  inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f))) + ' km/h';
   const e = ease(__FZ0__, __FZ1__, f);
   inst.string('feuchte').value = Math.round(D.feuchte * e) + ' %';
   inst.number('feuchteFuellung').value = D.feuchte * e;
