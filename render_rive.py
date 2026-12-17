@@ -187,12 +187,16 @@ window.zaehl = f => {
   const kz = a => 1 - Math.pow(1 - Math.min(1, Math.max(0, (f - a) / __ZD__)), 2);
   let nr = 0;
   const jetzt = D.tagesTemp.replace(/([-\u2212])?(\\d+)/g, (m, vz, z) => { const v = Math.round(z * kz([__ZS__][Math.min(nr++, 1)])); return (vz && v ? vz : '') + v; });
-  inst.string('tagesTemp').value = jetzt;
-  // im Vorspann mittig (nach dem Endwert), und der Trennstrich bleibt beim Zaehlen stehen: die Schrift ist
-  // rechtsbuendig, also wandert die rechte Kante mit der Breite von "/ Hoechstwert"
-  // zehnfach gross gemessen: unter Linux (GitHub) rundet der Browser die Zeichenbreiten, der Strich wackelte sonst um 1 px
-  const ganz = t => breite(t, 1440, -20, 'Gradschrift') / 10, rechts = t => ganz(t.slice(t.indexOf('/')));
-  inst.number('tempDx').value = ((ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 + rechts(jetzt) - rechts(D.tagesTemp)) * (1 - p);
+  // Zwei Textfelder: links der Tiefstwert (rechtsbuendig), rechts "/ Hoechstwert" (linksbuendig). Der Trennstrich
+  // haengt nur am Endwert und wird beim Zaehlen gar nicht verschoben; die Zahlen wachsen nach aussen.
+  const trenn = jetzt.indexOf(' /');
+  inst.string('tagesTemp').value = jetzt.slice(0, trenn);
+  inst.string('tagesTempRechts').value = jetzt.slice(trenn);
+  const ganz = t => breite(t, 1440, -20, 'Gradschrift') / 10, strich = -ganz(D.tagesTemp.slice(D.tagesTemp.indexOf(' /')));
+  inst.number('tempStrich').value = strich;
+  inst.number('tempStrichLinks').value = strich - 700;   // 700 = Breite des linken Textfelds
+  // im Vorspann mittig (nach dem Endwert)
+  inst.number('tempDx').value = (ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 * (1 - p);
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f))) + ' km/h';
