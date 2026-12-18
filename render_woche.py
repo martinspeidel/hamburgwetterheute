@@ -12,7 +12,7 @@ import woche_look
 
 ROOT = pathlib.Path(__file__).parent
 FPS, BILDER = 30, 675
-COVER_BILD = BILDER - 1    # Titelbild = Schlussbild (22,5 s): die Temperaturansicht am Ende
+COVER_BILD = 75    # Titelbild = erstes Bild mit den sieben grossen Woertern (2,5 s)
 NAVY = 0xFF0B1A52
 FARBE = {'wolken': 0xFFD3D9E3, 'naesse': 0xFFC9BEF0, 'wind': 0xFFBCD0F7, 'sonne': 0xFFFFE680}
 REIHEN = ('sonne', 'wolken', 'naesse', 'wind')
