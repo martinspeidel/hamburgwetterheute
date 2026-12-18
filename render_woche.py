@@ -97,9 +97,6 @@ def baue_daten(W):
     # nicht gefaerbte Wochentage wirken ausgestanzt: sie zeigen den Himmelsverlauf an ihrer Stelle (Zeilen um y = 725 von 1920)
     t = 725 / 1920
     mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
-    # nicht gefaerbte Wochentage wirken ausgestanzt: sie zeigen den Himmelsverlauf an ihrer Stelle (Zeilen um y = 725 von 1920)
-    t = 725 / 1920
-    mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
     loch = 0xFF000000 | mix(16) << 16 | mix(8) << 8 | mix(0)
     daten['color']['navyBlass'] = 0x590B1A52
     for k, (_, _, tage) in enumerate(karten, 1):
