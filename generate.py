@@ -46,14 +46,25 @@ SYMBOL = {"clear-day": "Sonne", "clear-night": "Sonne", "partly-cloudy-day": "So
 SCHWERE = ["Sonne", "Sonne_Wolke", "Wolke", "Nebel", "Regen", "Schneeregen", "Schnee", "Gewitter"]   # aufsteigend "schlechter"
 
 
+NASS_STUNDEN, SONNIG_STUNDEN = 4, 4   # ab so vielen Stunden (6-20 Uhr) ist es ein Regen-/Schneetag bzw. "Sonne + Wolke"
+
+
 def waehle_symbol(icons):
     """Tagessymbol aus den Stunden-Icons (6-20 Uhr): das haeufigste Wetter gewinnt,
-    bei Gleichstand das schlechtere; Gewitter schon ab 2 Stunden."""
+    bei Gleichstand das schlechtere. Vorrang haben Gewitter (ab 2 Stunden) und
+    Regen/Schneeregen/Schnee (ab NASS_STUNDEN Stunden, die haeufigste Art). Ein sonst
+    bewoelkter Tag mit mindestens SONNIG_STUNDEN Stunden Sonne oder Sonne+Wolke zeigt "Sonne + Wolke"."""
     from collections import Counter
     zaehler = Counter(SYMBOL[i] for i in icons)
     if zaehler["Gewitter"] >= 2:
         return "Gewitter"
-    return max(zaehler, key=lambda s: (zaehler[s], SCHWERE.index(s)))
+    if sum(zaehler[s] for s in ("Regen", "Schneeregen", "Schnee")) >= NASS_STUNDEN:
+        return max(("Schnee", "Schneeregen", "Regen"), key=lambda s: (zaehler[s], SCHWERE.index(s)))
+    sieger = max(zaehler, key=lambda s: (zaehler[s], SCHWERE.index(s)))
+    sonnig = sum(1 for i in icons if i in ("clear-day", "partly-cloudy-day"))   # Abendstunden im Winter (Nacht-Icons) zaehlen nicht
+    if sieger == "Wolke" and sonnig >= SONNIG_STUNDEN:
+        return "Sonne_Wolke"
+    return sieger
 
 
 def niederschlag(h):
