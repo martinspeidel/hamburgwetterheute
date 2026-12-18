@@ -16,6 +16,10 @@ COVER_BILD = 75    # Titelbild = erstes Bild mit den sieben grossen Woertern (2,
 NAVY = 0xFF0B1A52
 FARBE = {'wolken': 0xFFD3D9E3, 'naesse': 0xFFC9BEF0, 'wind': 0xFFBCD0F7, 'sonne': 0xFFFFE680}
 REIHEN = ('sonne', 'wolken', 'naesse', 'wind')
+# Beschriftung der Zeilen 2 und 3 (Wolken, Regen): Bild (60 fps), ab dem die Tagesschrift in Navy einblendet (erst "auf", bei
+# durchgehender Reihe "spaet"). Davor sind ALLE Tage ausgestanzt; ein gefaerbter Tag gibt sein Loch erst dann frei.
+AUF_AB = {2: (735, 741, 746, 753, 758, 764, 769), 3: (783, 789, 794, 801, 806, 812, 817)}
+SPAET_AB = {2: (756, 761, 767, 773, 779, 785), 3: (804, 809, 815, 821, 827, 833)}
 YT, YB = 1090, 1470         # Pillen: oberster und unterster Punkt der Skala
 GRUPPE_Y = 784.5            # Ursprung der Gruppe "Inhalt_oben" in Rive; gebundene Hoehen sind relativ dazu
 
@@ -56,7 +60,8 @@ const ease = x => { x = Math.min(1, Math.max(0, x)); let a = 0, b = 1; const f =
 window.pillen = fr => { for (let i = 1; i <= 7; i++) { const st = 990 + 8 * (i - 1), d = fr - st;
   const k = d <= 0 ? 0 : d < 18 ? 1.08 * ease(d / 18) : d < 26 ? 1.08 - 0.08 * (d - 18) / 8 : 1;
   inst.number('pilleH' + i).value = D.number['pilleH' + i] * k; } };
-window.bild = ms => { __step(ms); window.n = (window.n || 0) + 1; effekt(2 * window.n); pillen(2 * window.n); };
+window.blass = fr => { for (const w of D.blassWechsel) if (fr >= w[1] && !w[2]) { w[2] = 1; inst.color(w[0]).value = 0; } };
+window.bild = ms => { __step(ms); window.n = (window.n || 0) + 1; effekt(2 * window.n); pillen(2 * window.n); blass(2 * window.n); };
 window.vorlauf = () => { window.n = 0; effekt(0); pillen(0); for (let i = 0; i < 180; i++) __step(1000 / 60); r.stop(); r.play('State Machine 1'); };
 </script></body></html>"""
 
@@ -96,12 +101,16 @@ def baue_daten(W):
         daten['number'][f'karteGroesse{k}'] = 72
     # nicht gefaerbte Wochentage wirken ausgestanzt: sie zeigen den Himmelsverlauf an der Stelle ihrer Zeile (Zeilenmitten in px von 1920)
     daten['color']['navyBlass'] = 0x590B1A52
+    wechsel = daten['blassWechsel'] = []
     for k, ((_, _, tage), zeile_y) in enumerate(zip(karten, (566, 672, 778, 884)), 1):
         t = zeile_y / 1919
         mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
         loch = 0xFF000000 | mix(16) << 16 | mix(8) << 8 | mix(0)
         for i in range(7):
-            daten['color'][f'blass{k}{i + 1}'] = loch if (k in (1, 4) or i not in tage) else 0x590B1A52
+            daten['color'][f'blass{k}{i + 1}'] = loch
+            if k in (2, 3) and i in tage:
+                ab = AUF_AB[k][i] if (i - 1) not in tage else SPAET_AB[k][i - 1]
+                wechsel.append([f'blass{k}{i + 1}', ab + 3])
     daten['number']['nullH'] = 2
     tmin, tmax = min(LO), max(HI)
     daten['number']['nullY'] = (YB - (0 - tmin) / max(1, tmax - tmin) * (YB - YT)) if tmin <= 0 <= tmax else 3000
