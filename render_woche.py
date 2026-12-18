@@ -10,7 +10,7 @@ import wochenwoerter as ww
 
 ROOT = pathlib.Path(__file__).parent
 FPS, BILDER = 30, 675
-COVER_BILD = 437            # 14,6 s: Titelbild = die Uebersicht mit den vier grossen Balken, vor dem Zusammenschieben
+COVER_BILD = 629            # 21 s: Titelbild = letztes Bild mit der Temperaturansicht (die Pillen stehen ab etwa 17,5 s)
 NAVY = 0xFF0B1A52
 FARBE = {'wolken': 0xFFD3D9E3, 'naesse': 0xFFC9BEF0, 'wind': 0xFFBCD0F7, 'sonne': 0xFFFFE680}
 REIHEN = ('sonne', 'wolken', 'naesse', 'wind')

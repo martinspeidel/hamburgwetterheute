@@ -116,7 +116,7 @@ def lade_woche(offline=False, start=None):
         tage.append(tag_auswerten(st))
     flaechen = {
         "sonne": [i for i, t in enumerate(tage) if t["symbol"] in ("Sonne", "Sonne_Wolke")],
-        "wolken": [i for i, t in enumerate(tage) if t["symbol"] in ("Wolke", "Nebel")],
+        "wolken": [i for i, t in enumerate(tage) if t["symbol"] in ("Wolke", "Nebel", "Sonne_Wolke")],
         "naesse": [i for i, t in enumerate(tage) if t["symbol"] in NASS],
         "wind": [i for i, t in enumerate(tage) if t["wind"] >= WIND_FLAECHE],
     }

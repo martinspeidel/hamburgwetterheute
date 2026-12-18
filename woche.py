@@ -3,7 +3,7 @@
     python woche.py               # echte Vorhersage fuer die Woche ab dem kommenden Montag
     python woche.py --offline     # zuletzt geladene Woche aus out/woche_daten.json
 
-Ergebnis in out/: woche.mp4 (Film), woche.png (Titelbild = Uebersicht mit den vier grossen Balken), caption_woche.txt."""
+Ergebnis in out/: woche.mp4 (Film), woche.png (Titelbild = Temperaturansicht am Ende), caption_woche.txt."""
 import argparse, datetime, os, sys
 
 import generate as g

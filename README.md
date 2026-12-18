@@ -37,7 +37,7 @@ Hamburg-Umriss und Karte: OpenStreetMap. Schrift: Host Grotesk und DM Sans (SIL 
 `.github/workflows/woche.yml` baut jeden Sonntag eine Vorschau für Montag bis Sonntag (22,5 s, 1080x1920, 30 fps) und plant sie bei Buffer für 17 Uhr ein.
 - Zeitplan: drei Starts (13:20, 14:20, 15:20 UTC), durchgelassen wird nur Sonntag 15 bis 19 Uhr Berliner Zeit und nur einmal pro Tag (`public/gepostet_woche.txt`). Ist 17 Uhr schon vorbei, geht der Post wie beim Tagesfilm in 3 Minuten raus. Manuell: Actions → Run workflow (postet immer).
 - `woche.py`: Daten (`woche_daten.py`, DWD über Bright Sky, Woche ab dem kommenden Montag), Wörter und Caption (`wochenwoerter.py`), Ton (`woche_ton.py`), Film (`render_woche.py`, Artboard `Hamburg_Woche` in `assets/hamburg_woche.riv`).
-- Titelbild bei Instagram: die Übersicht mit Sonne, Wolken, Regen, Wind (14,6 s im Film; `woche.png` ist dasselbe Bild).
+- Titelbild bei Instagram: die Temperaturansicht am Ende (21 s im Film; `woche.png` ist dasselbe Bild).
 - Der Film liegt im Zweig `video-woche` (ein Commit, jede Woche überschrieben). Gleiche Secrets wie beim Tagesfilm (`BUFFER_TOKEN`, `SWOOSH_KEY`).
 - Lokal: `python woche.py` (echte Daten) oder `python woche.py --offline` (letzte Woche aus `out/woche_daten.json`).
 - Wenn die Rive-Datei überarbeitet wird: Export → For Runtime als `assets/hamburg_woche.riv`. Gebundene Höhen der Pillen, Zahlen und der Nulllinie sind relativ zur Gruppe "Inhalt_oben" (Ursprung y = 784,5, siehe `GRUPPE_Y` in `render_woche.py`).

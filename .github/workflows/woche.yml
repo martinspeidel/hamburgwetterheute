@@ -97,7 +97,7 @@ jobs:
           BUFFER_TOKEN: ${{ secrets.BUFFER_TOKEN }}
           CAPTION_DATEI: out/caption_woche.txt
         run: |
-          # Titelbild = Uebersicht mit den vier grossen Balken (Zeitpunkt im Film steht in out/titelbild_ms.txt)
+          # Titelbild = Temperaturansicht am Ende (Zeitpunkt im Film steht in out/titelbild_ms.txt)
           export TITELBILD_MS=$(cat out/titelbild_ms.txt)
           # Veroeffentlichung um 17:00 Berliner Zeit; ist das schon vorbei (verspaeteter Lauf), wie beim Tagesfilm in 3 Minuten
           export POST_UM=$(TZ=Europe/Berlin date -d "today 17:00" --iso-8601=seconds)
