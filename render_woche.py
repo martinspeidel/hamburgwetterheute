@@ -94,12 +94,12 @@ def baue_daten(W):
         for i in range(6):
             daten['color'][f'br{k}{i + 1}'] = farbe if (i in tage and i + 1 in tage) else farbe & 0x00FFFFFF
         daten['number'][f'karteGroesse{k}'] = 72
-    # nicht gefaerbte Wochentage wirken ausgestanzt: sie zeigen den Himmelsverlauf an ihrer Stelle (Zeilen um y = 725 von 1920)
-    t = 725 / 1920
-    mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
-    loch = 0xFF000000 | mix(16) << 16 | mix(8) << 8 | mix(0)
+    # nicht gefaerbte Wochentage wirken ausgestanzt: sie zeigen den Himmelsverlauf an der Stelle ihrer Zeile (Zeilenmitten in px von 1920)
     daten['color']['navyBlass'] = 0x590B1A52
-    for k, (_, _, tage) in enumerate(karten, 1):
+    for k, ((_, _, tage), zeile_y) in enumerate(zip(karten, (566, 672, 778, 884)), 1):
+        t = zeile_y / 1919
+        mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
+        loch = 0xFF000000 | mix(16) << 16 | mix(8) << 8 | mix(0)
         for i in range(7):
             daten['color'][f'blass{k}{i + 1}'] = 0x590B1A52 if i in tage else loch
     daten['number']['nullH'] = 2
