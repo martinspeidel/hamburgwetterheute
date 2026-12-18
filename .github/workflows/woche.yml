@@ -1,0 +1,115 @@
+name: Hamburg Wetter Wochenvorschau
+
+on:
+  schedule:
+    # Sonntag, Veroeffentlichung um 17 Uhr Berliner Zeit. Drei Starts (13:20, 14:20, 15:20 UTC), weil GitHub Zeitplaene gelegentlich
+    # verspaetet oder verschluckt und die Uhr zwischen Sommer- und Winterzeit wechselt. Der Schritt "Pruefen" laesst nur Starts
+    # am Sonntag zwischen 15 und 18:59 Uhr Berliner Zeit durch, und nur, solange fuer heute noch nichts gepostet wurde.
+    - cron: "20 13,14,15 * * 0"
+  workflow_dispatch:   # manuell startbar; cron-job.org startet mit automatisch=true
+    inputs:
+      automatisch:
+        description: "true = wie der Zeitplan (nur Sonntag 15-19 Uhr, nur einmal pro Woche); sonst immer posten"
+        type: string
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wetter          # gleiche Gruppe wie der Tagesfilm: nie zwei Laeufe gleichzeitig (beide schreiben nach main)
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pruefen (Sonntag 15-19 Uhr, heute noch nicht gepostet)
+        id: zeit
+        env:
+          AUTOMATISCH: ${{ inputs.automatisch }}
+        run: |
+          H=$(TZ=Europe/Berlin date +%H)
+          WT=$(TZ=Europe/Berlin date +%u)
+          HEUTE=$(TZ=Europe/Berlin date +%F)
+          GEPOSTET=$(cat public/gepostet_woche.txt 2>/dev/null || echo "")
+          # Manueller Klick: immer posten. Zeitplan und cron-job.org (automatisch=true): Wochentag, Zeitfenster und Schutz vor doppelten Posts.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$AUTOMATISCH" != "true" ]; then
+            echo "go=true" >> $GITHUB_OUTPUT
+          elif [ "$WT" = "7" ] && [ "$((10#$H))" -ge 15 ] && [ "$((10#$H))" -lt 19 ] && [ "$GEPOSTET" != "$HEUTE" ]; then
+            echo "go=true" >> $GITHUB_OUTPUT
+          else
+            echo "go=false" >> $GITHUB_OUTPUT
+            echo "Uebersprungen (Wochentag $WT, Stunde $H, zuletzt gepostet: $GEPOSTET)"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.zeit.outputs.go == 'true'
+        with: { python-version: "3.12" }
+
+      - name: Abhaengigkeiten
+        if: steps.zeit.outputs.go == 'true'
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y ffmpeg
+
+      - name: Swooshes entschluesseln
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          SWOOSH_KEY: ${{ secrets.SWOOSH_KEY }}
+        run: |
+          for f in assets/ton/*.m4a.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SWOOSH_KEY -in "$f" -out "${f%.enc}"
+          done
+
+      - name: Wochendaten holen, pruefen, Film bauen
+        if: steps.zeit.outputs.go == 'true'
+        run: python woche.py
+
+      - name: Film im Zweig "video-woche" ablegen (ein einziger Commit, wird jede Woche ueberschrieben)
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Eigener Zweig ohne Verlauf (getrennt vom Tagesfilm im Zweig "video"); Dateiname je Woche neu gegen den Zwischenspeicher.
+          HEUTE=$(TZ=Europe/Berlin date +%F)
+          DATEI="woche-$HEUTE.mp4"
+          VIDEO_DIR=$(mktemp -d)
+          cp out/woche.mp4 "$VIDEO_DIR/$DATEI"
+          cp out/woche.png "$VIDEO_DIR/latest.png"
+          cp out/caption_woche.txt "$VIDEO_DIR/latest.txt"
+          cd "$VIDEO_DIR"
+          git init -q -b video-woche
+          git config user.name "wetter-bot"
+          git config user.email "wetter-bot@users.noreply.github.com"
+          git add .
+          git commit -q -m "Wochenvorschau $HEUTE"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin video-woche
+          echo "VIDEO_URL=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/video-woche/$DATEI" >> "$GITHUB_ENV"
+
+      - name: Reel und Story bei Buffer einplanen (Sonntag 17 Uhr, Instagram)
+        if: steps.zeit.outputs.go == 'true'
+        env:
+          BUFFER_TOKEN: ${{ secrets.BUFFER_TOKEN }}
+          CAPTION_DATEI: out/caption_woche.txt
+        run: |
+          # Titelbild = Uebersicht mit den vier grossen Balken (Zeitpunkt im Film steht in out/titelbild_ms.txt)
+          export TITELBILD_MS=$(cat out/titelbild_ms.txt)
+          # Veroeffentlichung um 17:00 Berliner Zeit; ist das schon vorbei (verspaeteter Lauf), wie beim Tagesfilm in 3 Minuten
+          export POST_UM=$(TZ=Europe/Berlin date -d "today 17:00" --iso-8601=seconds)
+          python buffer_post.py
+
+      - name: Als gepostet markieren (verhindert doppelte Beitraege)
+        if: steps.zeit.outputs.go == 'true'
+        run: |
+          TZ=Europe/Berlin date +%F > public/gepostet_woche.txt
+          git config user.name "wetter-bot"
+          git config user.email "wetter-bot@users.noreply.github.com"
+          git add public/gepostet_woche.txt
+          git commit -m "Wochenvorschau gepostet $(cat public/gepostet_woche.txt)" || true
+          git pull --rebase origin main
+          git push

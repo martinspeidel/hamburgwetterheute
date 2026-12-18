@@ -55,7 +55,7 @@ def main():
     art = "notification" if kanal.get("type") == "profile" else "automatic"
 
     video_url = os.environ.get("VIDEO_URL") or f"https://raw.githubusercontent.com/{REPO}/main/public/latest.mp4"
-    caption = open("out/caption.txt", encoding="utf-8").read()
+    caption = open(os.environ.get("CAPTION_DATEI", "out/caption.txt"), encoding="utf-8").read()
 
     status, a = http(UPLOADS, {"url": video_url, "metadata": {"name": "wetter.mp4", "organizationId": org}},
                      {"Prefer": "wait=30"})
@@ -76,6 +76,12 @@ def main():
 
     # sofort veroeffentlichen: Buffer verlangt einen Zeitpunkt, wir nehmen "in 3 Minuten"
     faellig = datetime.now(timezone.utc) + timedelta(minutes=3)
+    # Optional: Veroeffentlichung zu einer festen Zeit (ISO-8601 mit Zeitzone), solange sie noch mindestens 3 Minuten voraus liegt
+    wunsch = os.environ.get("POST_UM")
+    if wunsch:
+        t = datetime.fromisoformat(wunsch)
+        if t > faellig:
+            faellig = t.astimezone(timezone.utc)
     due = faellig.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     def einplanen(meta, video_meta, text):
@@ -104,7 +110,7 @@ mutation($text: String!) {
 
     try:
         print("Reel eingeplant:", einplanen("type: reel, shouldShareToFeed: true",
-                                            ", metadata: { thumbnailOffset: 12000 }", caption))
+                                            ", metadata: { thumbnailOffset: %s }" % os.environ.get("TITELBILD_MS", "12000"), caption))
     except RuntimeError as e:
         raise SystemExit(str(e))
     # Story mit demselben Video; ein Fehler hier darf das schon eingeplante Reel nicht kippen
