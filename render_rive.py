@@ -118,6 +118,7 @@ const bez = (x1, y1, x2, y2) => x => {
   return v(y1, y2, (a + b) / 2);
 };
 const schwenk = bez(0.75, 0, 0.15, 1);
+const WIND_X0 = 190.6;   // linke Kante der Windzahl (x von Wind_Wert in Rive)
 const messer = document.createElement('canvas').getContext('2d');
 const breite = (text, px, abstand = -1, art = 'Messschrift') => { messer.font = '800 ' + px + 'px ' + art; messer.letterSpacing = abstand + 'px'; return messer.measureText(text).width; };
 const schrift = new FontFace('Messschrift', Uint8Array.from(atob("__SCHRIFT__"), c => c.charCodeAt(0)), {weight: '800'});
@@ -139,7 +140,12 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
     inst.string('sonnenaufgang').value = D.auf;
     inst.string('sonnenuntergang').value = D.unter;
     inst.string('niederschlagTitel').value = D.niederschlagTitel;
-    inst.string('wind').value = '0 km/h';
+    inst.string('wind').value = '0';
+    inst.string('windEinheit').value = 'km/h';
+    // "km/h" steht fest dort, wo es beim Hoechstwert stehen wuerde; die Zahl davor ist rechtsbuendig und waechst nach links
+    const wb = t => breite(t, 58, -1, 'Gradschrift');   // die Windzahl ist in der Schrift mit optischer Groesse 9 gesetzt
+    inst.number('windEinheitX').value = WIND_X0 + wb(D.wind + ' km/h') - wb('km/h');
+    inst.number('windZahlX').value = WIND_X0 + wb(String(D.wind)) - 300;   // 300 = Breite des Zahlenfeldes
     inst.string('feuchte').value = '0 %';
     inst.number('feuchteFuellung').value = 0;
     inst.number('tempGroesse').value = D.tempGroesse;
@@ -199,7 +205,7 @@ window.zaehl = f => {
   inst.number('tempDx').value = (ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 * (1 - p);
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
-  inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f))) + ' km/h';
+  inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
   const e = ease(__FZ0__, __FZ1__, f);
   inst.string('feuchte').value = Math.round(D.feuchte * e) + ' %';
   inst.number('feuchteFuellung').value = D.feuchte * e;
