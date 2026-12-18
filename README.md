@@ -38,7 +38,7 @@ Hamburg-Umriss und Karte: OpenStreetMap. Schrift: Host Grotesk und DM Sans (SIL 
 - Zeitplan: drei Starts (13:20, 14:20, 15:20 UTC), durchgelassen wird nur Sonntag 15 bis 19 Uhr Berliner Zeit und nur einmal pro Tag (`public/gepostet_woche.txt`). Ist 17 Uhr schon vorbei, geht der Post wie beim Tagesfilm in 3 Minuten raus. Manuell: Actions → Run workflow (postet immer).
 - `woche.py`: Daten (`woche_daten.py`, DWD über Bright Sky, Woche ab dem kommenden Montag), Wörter und Caption (`wochenwoerter.py`), Ton (`woche_ton.py`), Film (`render_woche.py`, Artboard `Hamburg_Woche` in `assets/hamburg_woche.riv`).
 - Ton: wie beim Tagesfilm je drei Wochen jede Fassung einmal (nur Atmo, leise Atmo mit Musik, nur Musik); Atmo und Musik richten sich nach Jahreszeit, Wetter der Woche und Weihnachtszeit (`waehle_bett` in `woche_ton.py`, nutzt die Tabellen aus `generate.py`). Die Hafen-Tonspur des Tagesfilms entfällt, sie enthält dessen Swooshes.
-- Titelbild bei Instagram: das erste Bild mit den sieben großen Wörtern (2,5 s im Film; `woche.png` ist dasselbe Bild).
+- Titelbild bei Instagram: das Schlussbild mit den Temperaturpillen (22,0 s im Film; `woche.png` ist dasselbe Bild).
 - Der Film liegt im Zweig `video-woche` (ein Commit, jede Woche überschrieben). Gleiche Secrets wie beim Tagesfilm (`BUFFER_TOKEN`, `SWOOSH_KEY`).
 - Lokal: `python woche.py` (echte Daten) oder `python woche.py --offline` (letzte Woche aus `out/woche_daten.json`).
 - Wenn die Rive-Datei überarbeitet wird: Export → For Runtime als `assets/hamburg_woche.riv`. Gebundene Höhen der Pillen, Zahlen und der Nulllinie sind relativ zur Gruppe "Inhalt_oben" (Ursprung y = 784,5, siehe `GRUPPE_Y` in `render_woche.py`).
