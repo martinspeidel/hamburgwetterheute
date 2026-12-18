@@ -30,5 +30,5 @@
 - assets/musik/winter_*.m4a: Loyalty Freak Music, "Holiday Season Songs" (Winter's Chillwave / Snow Cakes with friends), https://archive.org/details/loyalty-freak-music-holiday-season-songs
 - assets/musik/sommer_cliffroad.m4a: Komiku, "Cliff Road Chill", https://archive.org/details/komiku-cliff-road-chill
 - assets/musik/sturm_wind.m4a: Komiku, "Tale on the Late" (The Wind), https://archive.org/details/Komiku-TaleOnTheLate
-- assets/musik/holizna_winter_first_snow_woche.m4a: HoliznaCC0, "First Snow" (CC0), 19,5-s-Ausschnitt ab dem ersten Ton, für die Wochenvorschau
 - assets/ton/woche/*.flac: selbst erzeugte Töne (Marimba-Wörter, Pop) für die Wochenvorschau
+- assets/musik/woche/holizna_*.m4a: HoliznaCC0 (CC0), 19,8-s-Ausschnitte der Stücke aus assets/musik, für die Wochenvorschau (ohne Schleife)

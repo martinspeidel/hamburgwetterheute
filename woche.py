@@ -10,7 +10,7 @@ import generate as g
 import woche_daten as wd
 import wochenwoerter as ww
 from render_woche import render_woche, COVER_BILD, FPS, REIHEN
-from woche_ton import baue_ton
+from woche_ton import baue_ton, waehle_bett
 
 OUT = g.OUT
 
@@ -49,11 +49,13 @@ def main():
     for i in range(7):
         print(f"  {wd.WOCHENTAGE[i][:2]} {W['namen'][i]:12s} {W['hi'][i]:3d}/{W['lo'][i]:3d}°  Wind {W['wind'][i]:2d} km/h  {W['tage'][i]}")
     ton = OUT / "woche_ton.m4a"
-    print("Ton:", baue_ton(W["flaechen"], ton), "Pops")
+    bett, text = waehle_bett(datetime.date.fromisoformat(W["start"]), W["kategorie"])
+    print("Ton:", text)
+    print("Pops:", baue_ton(W["flaechen"], ton, bett))
     render_woche(W, ton, OUT / "woche.mp4", OUT / "woche.png", OUT)
     (OUT / "caption_woche.txt").write_text(baue_caption(W), encoding="utf-8")
     # Zeitpunkt des Titelbilds fuer Instagram (Millisekunden im Video)
-    (OUT / "titelbild_ms.txt").write_text(str(round((COVER_BILD + 1) * 1000 / FPS)), encoding="utf-8")
+    (OUT / "titelbild_ms.txt").write_text(str(round(COVER_BILD * 1000 / FPS)), encoding="utf-8")
     print("OK", OUT / "woche.mp4")
 
 
