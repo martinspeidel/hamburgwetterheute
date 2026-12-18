@@ -101,7 +101,7 @@ def baue_daten(W):
         mix = lambda s: round(((oben >> s) & 255) * (1 - t) + ((unten >> s) & 255) * t)
         loch = 0xFF000000 | mix(16) << 16 | mix(8) << 8 | mix(0)
         for i in range(7):
-            daten['color'][f'blass{k}{i + 1}'] = 0x590B1A52 if i in tage else loch
+            daten['color'][f'blass{k}{i + 1}'] = loch if (k in (1, 4) or i not in tage) else 0x590B1A52
     daten['number']['nullH'] = 2
     tmin, tmax = min(LO), max(HI)
     daten['number']['nullY'] = (YB - (0 - tmin) / max(1, tmax - tmin) * (YB - YT)) if tmin <= 0 <= tmax else 3000
