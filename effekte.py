@@ -660,7 +660,7 @@ window.effekt = i => {
   // Advent: vier dicke Kerzen unten, so viele brennen wie Adventssonntage; die Flamme besteht aus zwei Kreisen,
   // die unten an ihrem Rand verankert sind und unabhaengig voneinander leicht drehen und skalieren
   if (D.kerzen) for (let k = 0; k < 4; k++) {
-    const cx = 540 + (k - 1.5) * 132, top = 1700, br = 76, hoehe = 170;
+    const cx = 540 + (k - 1.5) * 132, hoehe = 170, top = 1920 - hoehe, br = 76;   // Kerzen stehen auf der unteren Bildkante
     sx.globalAlpha = Math.min(1, Math.max(0, (i - 30 - k * 4) / 20));
     sx.fillStyle = '#D8483E'; sx.fillRect(cx - br / 2, top, br, hoehe);
     const an = k < D.kerzen ? Math.min(1, Math.max(0, (i - 60 - k * 20) / 14)) : 0;
