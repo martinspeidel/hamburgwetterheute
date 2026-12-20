@@ -501,8 +501,8 @@ TRUEB_FARBEN = {12: 0xFFF4F6FA, 18: 0xFFE2EAF9}
 # ausserhalb der unteren Kacheln sind je nach Verlauf komplett dunkelblau oder komplett weiss.
 THEMEN = {
     "gemischt": (0x1F3A8C, 0xE6EEFB, False),
-    "Sonne": (0xFADF94, 0xFFF9E6, True),
-    "Sonne_Wolke": (0x3F5CA8, 0xCFDCF8, False),
+    "Sonne": (0x2F6FD0, 0xBFDDF8, False),            # schoener Tag: blauer Himmel, gelb gibt es nur noch in der Sonne
+    "Sonne_Wolke": (0x3A78D6, 0xC9E0F8, False),
     "Wolke": (0x4A5870, 0xBCC5D3, False),
     "Regen": (0x3E4856, 0xB7BFCA, False),
     "Schneeregen": (0x3E4856, 0xB7BFCA, False),
@@ -712,6 +712,7 @@ def main():
     ap.add_argument("--feiertag", help="nur mit --demo: Text der zweiten Datumszeile")
     ap.add_argument("--effekt", help="nur mit --demo: Effekte, durch Komma getrennt (zum Beispiel nebel oder uhr+)")
     ap.add_argument("--sturm", action="store_true", help="nur mit --demo: Thema Sturm zum Symbol (zum Beispiel --thema Regen --sturm)")
+    ap.add_argument("--bunt", action="store_true", help="nur mit --demo: moeglichst viele verschiedene Icons in der Tagesleiste")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -732,7 +733,11 @@ def main():
         jetzt = datetime.now(TZ)
         datum = f"Hamburg, {WOCHENTAGE[jetzt.weekday()][:2].capitalize()}. {jetzt.day}. {MONATE_KURZ[jetzt.month-1]} {jetzt.year}"
         heute = jetzt.date().isoformat()
-        if a.demo:
+        if a.demo and a.bunt:   # moeglichst viele verschiedene Icons in der Tagesleiste
+            zeiten = {6: {"symbol": "Nebel", "temp": "3°", "ereignis": "Nebel"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
+                      16: {"symbol": "Gewitter", "temp": "14°", "ereignis": "Gewitter"},
+                      20: {"symbol": "Regen", "temp": "8°", "ereignis": "Starkregen"}, 23: {"symbol": "Mond_Wolke", "temp": "5°"}}
+        elif a.demo:
             zeiten = {6: {"symbol": "Sonne", "temp": "3°"}, 12: {"symbol": "Sonne_Wolke", "temp": "12°"},
                       16: {"symbol": "Regen", "temp": "10°", "ereignis": "Regen"}, 20: {"symbol": "Wolke", "temp": "6°"},
                       23: {"symbol": "Mond", "temp": "3°"}}

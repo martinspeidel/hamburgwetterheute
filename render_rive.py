@@ -178,7 +178,7 @@ const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
 // Referenz: Mittelpunkt der weissen Kugel in Pixeln je Referenzbild (Pixel/Einheit = 5.46); unser Zeitstrahl liegt 22 Bilder spaeter.
 const REF = [[12,417.3],[48,429.5],[54,431.5],[60,433],[66,435],[72,437],[78,439],[84,441],[90,442.5],[96,444.5],[102,446.5],[108,448],[114,450],[120,451.5],[126,453.5],[132,455],[138,456.5],[144,458.5],[150,460],[156,461.5],[162,463],[168,464.5],[174,466],[180,467.5],[186,468.5],[192,470],[198,471],[204,472.5],[210,473.5],[216,474.5],[222,475.5],[228,476],[234,477],[240,477.5],[246,478.5],[252,478.5]];
 const GLEIT_FAKTOR = 0.4;   // Strecke im Verhaeltnis zur Referenz
-const GLEIT_LINKS = 7;   // Wolke sitzt am Anfang etwas weiter links (Einheiten, ca. 5.5 px je Einheit), Sonne bleibt mittig; beim Schwenk wieder auf 0
+const GLEIT_LINKS = 0;   // Versatz der Wolke nach links am Anfang (Einheiten, ca. 5.5 px je Einheit); 0 = mittig, damit die neue Wolke nicht zu weit links sitzt
 const gleit = f => { const r = f - 22; if (r >= 252) return 0; if (r <= 12) return (478.5 - 417.3) / 5.46;
   const i = REF.findIndex(p => p[0] >= r), [a, ca] = REF[i - 1], [b, cb] = REF[i];
   return (478.5 - (ca + (cb - ca) * (r - a) / (b - a))) / 5.46; };
@@ -203,7 +203,10 @@ window.zaehl = f => {
   inst.number('tempStrichLinks').value = strich - 700;   // 700 = Breite des linken Textfelds
   // im Vorspann mittig (nach dem Endwert)
   inst.number('tempDx').value = (ganz(D.tagesTemp) - ganz('0 / 7\u00b0')) / 2 * (1 - p);
-  inst.number('satzAnpassung').value = 100 * (F + (1 - F) * p) / (1.69 - 0.69 * p);
+  // Die Rive-Animation (Elternskalierung 1,69 -> 1) liegt gegenueber diesem Wert ein Bild zurueck; mit demselben Bild
+  // gerechnet heben sich beide Skalierungen genau auf, sonst ruckelt ein langer Satz beim Schwenk.
+  const pa = schwenk((f - 1 - 247) / 51);
+  inst.number('satzAnpassung').value = 100 * (F + (1 - F) * pa) / (1.69 - 0.69 * pa);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
   const e = ease(__FZ0__, __FZ1__, f);
