@@ -69,7 +69,7 @@ def wind_punkte(wind):
 # Alle Listen-Icons stehen in einer Spalte
 # (x relativ zum Halter in der Icon-Mitte, um den sie beim Aufbau wachsen)
 ICON_X = {"iconLinks": -42, "iconRechts": -42}
-TAG_VERSATZ = {"Sonne_Wolke": -64}   # Vorspann: Sonne+Wolke sitzt sonst zu weit rechts (Pixel, nur im Vorspann)
+TAG_VERSATZ = {"Sonne_Wolke": -64, "Wolke": 20, "Regen": 50, "Schnee": 50, "Schneeregen": 50, "Gewitter": 50}   # nur im Vorspann: Verschiebung des grossen Icons in Pixeln (+ = nach rechts), damit es mittig sitzt
 TAG_INNEN_X = -107.8   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
 GELB = 0xFFFFE680
 # Unter diesen Wolken haengt etwas (Tropfen, Flocken, Blitz): im Vorspann Icon hoeher und Temperatur tiefer
@@ -290,7 +290,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     navy = 0xFF000000 | (NAVY[0] << 16) | (NAVY[1] << 8) | NAVY[2]
     textfarben = {"feiertagFarbe": GELB if gelb and not dunkel else tinten(dunkel)["tinte"],
                   "quelleFarbe": tinten(dunkel)["tinte"]}  # Quellenzeile wie der uebrige Text
-    ereignisse = {f"ereignis{h}": z.get("ereignis", "") for h, z in zeiten.items()}
+    ereignisse = {f"ereignis{h}": "\u00a0\u00a0\u00a0" + z["ereignis"] if z.get("ereignis") else "" for h, z in zeiten.items()}   # geschuetzte Leerzeichen: Abstand zur Tageszeit
     daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "niederschlagTitel": niederschlag_titel, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
              "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
