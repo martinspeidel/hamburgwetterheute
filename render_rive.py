@@ -69,6 +69,7 @@ def wind_punkte(wind):
 # Alle Listen-Icons stehen in einer Spalte
 # (x relativ zum Halter in der Icon-Mitte, um den sie beim Aufbau wachsen)
 ICON_X = {"iconLinks": -42, "iconRechts": -42}
+TAG_VERSATZ = {"Sonne_Wolke": -64}   # Vorspann: Sonne+Wolke sitzt sonst zu weit rechts (Pixel, nur im Vorspann)
 TAG_INNEN_X = -107.8   # Icon im Halter: der Halter sitzt genau in der Icon-Mitte
 GELB = 0xFFFFE680
 # Unter diesen Wolken haengt etwas (Tropfen, Flocken, Blitz): im Vorspann Icon hoeher und Temperatur tiefer
@@ -160,7 +161,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
       o.number('symbol').value = v.symbol;
       o.string('temperatur').value = v.temp;
       o.boolean('laeuft').value = false;
-      o.number('hintenGroesse').value = 100;
+      o.number('hintenGroesse').value = HINTEN;
       o.color('tinte').value = v.tinte; o.color('tinteHalb').value = v.tinteHalb; o.color('tinteZahl').value = v.tinteZahl;
     }
     r.bindViewModelInstance(inst);
@@ -170,6 +171,7 @@ Promise.all([schrift.load(), grad.load()]).then(() => { document.fonts.add(schri
 const ease = (a, b, f) => { const t = Math.min(1, Math.max(0, (f - a) / (b - a))); return 1 - Math.pow(1 - t, 3); };
 __EFFEKTE__
 // Der hintere Kreis der Wolke waechst mit derselben Kurve wie der vordere, aber VERSATZ Bilder spaeter
+const HINTEN = 0;   // Groesse der zweiten, blassen Wolke hinter der Wolke in Prozent: 0 = nur eine einzelne Wolke (100 = wie frueher)
 const VERSATZ = 6;
 const POP = [[34,0],[36,100],[38,186],[40,250],[42,303],[44,336],[46,357],[50,371],[58,364],[68,357]];
 const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
@@ -178,13 +180,13 @@ const pop = f => { if (f <= 34) return 0; if (f >= 68) return 357;
 // Referenz: Mittelpunkt der weissen Kugel in Pixeln je Referenzbild (Pixel/Einheit = 5.46); unser Zeitstrahl liegt 22 Bilder spaeter.
 const REF = [[12,417.3],[48,429.5],[54,431.5],[60,433],[66,435],[72,437],[78,439],[84,441],[90,442.5],[96,444.5],[102,446.5],[108,448],[114,450],[120,451.5],[126,453.5],[132,455],[138,456.5],[144,458.5],[150,460],[156,461.5],[162,463],[168,464.5],[174,466],[180,467.5],[186,468.5],[192,470],[198,471],[204,472.5],[210,473.5],[216,474.5],[222,475.5],[228,476],[234,477],[240,477.5],[246,478.5],[252,478.5]];
 const GLEIT_FAKTOR = 0.4;   // Strecke im Verhaeltnis zur Referenz
-const GLEIT_LINKS = 0;   // Versatz der Wolke nach links am Anfang (Einheiten, ca. 5.5 px je Einheit); 0 = mittig, damit die neue Wolke nicht zu weit links sitzt
+const GLEIT_LINKS = -8;   // Versatz der Wolke am Anfang (Einheiten, ca. 5.5 px; negativ = nach rechts): ohne die blasse Zweitwolke sitzt die einzelne Wolke sonst links von der Gradzahl
 const gleit = f => { const r = f - 22; if (r >= 252) return 0; if (r <= 12) return (478.5 - 417.3) / 5.46;
   const i = REF.findIndex(p => p[0] >= r), [a, ca] = REF[i - 1], [b, cb] = REF[i];
   return (478.5 - (ca + (cb - ca) * (r - a) / (b - a))) / 5.46; };
 window.zaehl = f => {
   if (D.gleiten) { const n = inst.viewModel('Nord'); const g = GLEIT_FAKTOR * gleit(f), l = GLEIT_LINKS * (1 - schwenk((f - 247) / 51)); n.number('parallaxVorne').value = -g - l; n.number('parallaxHinten').value = -g / 10 - l; }
-  inst.viewModel('Nord').number('hintenGroesse').value = f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0);
+  inst.viewModel('Nord').number('hintenGroesse').value = HINTEN ? (f >= 68 + VERSATZ ? 100 : (pop(f) ? 100 * pop(f - VERSATZ) / pop(f) : 0)) : 0;
   const p = schwenk((f - 247) / 51);
   inst.string('datum').value = D.datum;   // steht von Anfang an da
   inst.number('tagY').value = -400 - 50 * D.platz * (1 - p);
@@ -206,6 +208,7 @@ window.zaehl = f => {
   // Die Rive-Animation (Elternskalierung 1,69 -> 1) liegt gegenueber diesem Wert ein Bild zurueck; mit demselben Bild
   // gerechnet heben sich beide Skalierungen genau auf, sonst ruckelt ein langer Satz beim Schwenk.
   const pa = schwenk((f - 1 - 247) / 51);
+  inst.number('tagX').value = D.tagX + D.tagVersatz * (1 - pa);   // Versatz des grossen Icons nur im Vorspann, beim Schwenk wieder auf 0
   inst.number('satzAnpassung').value = 100 * (F + (1 - F) * pa) / (1.69 - 0.69 * pa);
   for (const [k, start] of Object.entries(D.start)) if (f >= start) inst.viewModel(k).boolean('laeuft').value = true;
   inst.string('wind').value = String(Math.round(D.wind * ease(__WZ0__, __WZ1__, f)));
@@ -291,7 +294,7 @@ def render_rive(zeiten, datum, mp4, satz, wind, feuchte, sonnenaufgang, sonnenun
     daten = {"datum": datum, "orte": orte, "ereignisse": ereignisse, "niederschlagTitel": niederschlag_titel, "satz": satz, "feiertag": feiertag, "wind": int(wind), "feuchte": int(feuchte),
              "auf": sonnenaufgang, "unter": sonnenuntergang, "farben": {**{k: v & 0x00FFFFFF for k, v in farben.items()}, **wind_punkte(wind), **textfarben},
              "start": LOOP_START, **ICON_X, "tempGroesse": TEMP_GROESSE, "tagGroesse": TAG_GROESSE,
-             "tagX": tag_x(tag_symbol), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp,
+             "tagX": tag_x(tag_symbol), "tagVersatz": TAG_VERSATZ.get(tag_symbol, 0), "tagInnenX": TAG_INNEN_X, "tagesTemp": tages_temp,
              "platz": int(tag_symbol in MIT_ANHAENGSEL)}
     daten.update(effekte.daten(effekte_namen))
     daten["tinte"] = "#0B1A52" if dunkel else "#FFFFFF"

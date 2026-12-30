@@ -604,14 +604,14 @@ window.effekt = i => {
     sx.beginPath(); sx.moveTo(-s, tip); sx.quadraticCurveTo(-s * 0.5, -s * 0.5 + flap * s * 0.1, 0, 0); sx.quadraticCurveTo(s * 0.5, -s * 0.5 + flap * s * 0.1, s, tip); sx.stroke();
     sx.restore();
   }
-  // Lichterkette (Heiligabend, Weihnachten): drei Boegen oben, Lampen leuchten der Reihe nach auf und flackern leicht
+  // Lichterkette (Heiligabend, Weihnachten): drei Boegen ganz oben am Bildrand (Enden bei y = 0), Lampen leuchten der Reihe nach auf und flackern leicht
   if (D.lichter) {
     sx.strokeStyle = '#2F3B34'; sx.lineWidth = 3;
     for (let j = 0; j < 3; j++) {
       const x0 = j * 360, bx = x0 + 180;
-      sx.beginPath(); sx.moveTo(x0, 40); sx.quadraticCurveTo(bx, 240, x0 + 360, 40); sx.stroke();
+      sx.beginPath(); sx.moveTo(x0, 0); sx.quadraticCurveTo(bx, 200, x0 + 360, 0); sx.stroke();
       for (let m = 0; m < 8; m++) {
-        const q = (m + 0.5) / 8, px = (1 - q) * (1 - q) * x0 + 2 * q * (1 - q) * bx + q * q * (x0 + 360), py = (1 - q) * (1 - q) * 40 + 2 * q * (1 - q) * 240 + q * q * 40;
+        const q = (m + 0.5) / 8, px = (1 - q) * (1 - q) * x0 + 2 * q * (1 - q) * bx + q * q * (x0 + 360), py = 2 * q * (1 - q) * 200;
         const idx = j * 8 + m, an = Math.min(1, Math.max(0, (i - 20 - idx * 3) / 10)), fl = 0.8 + 0.2 * Math.sin(i * 0.09 + idx * 1.7);
         sx.fillStyle = '#2F3B34'; sx.fillRect(px - 3, py - 3, 6, 7);
         sx.globalAlpha = an * fl; sx.fillStyle = '#FFE08A'; sx.beginPath(); sx.arc(px, py + 15, 10, 0, TAU); sx.fill(); sx.globalAlpha = 1;

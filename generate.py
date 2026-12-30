@@ -362,6 +362,23 @@ def hole_daten(nur_hamburg=False):
 PAUSEN = (30, 60, 120, 240)   # Sekunden vor dem 2. bis 5. Versuch, zusammen 7,5 Minuten
 
 
+def beschreibungen(zeiten, modus):
+    """Fuer die Tabelle: auch Sonne, Wolken und klaren Himmel mit einem Wort beschreiben.
+    modus 'alle' = jede Zeile, 'aenderung' = nur die erste Zeile und jede, deren Wort sich gegenueber der Zeile davor aendert,
+    sonst unveraendert (nur besondere Ereignisse)."""
+    if modus not in ("alle", "aenderung"):
+        return zeiten
+    wort = {"Sonne": "Sonnig", "Sonne_Wolke": "Heiter", "Wolke": "Bewölkt", "Mond": "Klar", "Mond_Wolke": "Bewölkt"}
+    neu, davor = {}, None
+    for h in ZEITEN:
+        z = dict(zeiten[h]); w = z.get("ereignis") or wort.get(z["symbol"], "")
+        if not z.get("ereignis") and (modus == "alle" or w != davor):
+            z["ereignis"] = w
+        davor = w
+        neu[h] = z
+    return neu
+
+
 def mit_neuversuch(holen):
     """Holt Daten; klappt es nicht (Dienst weg, Werte unvollstaendig oder unplausibel), nach einer Pause noch einmal."""
     for versuch, pause in enumerate(PAUSEN, start=1):
@@ -713,6 +730,7 @@ def main():
     ap.add_argument("--effekt", help="nur mit --demo: Effekte, durch Komma getrennt (zum Beispiel nebel oder uhr+)")
     ap.add_argument("--sturm", action="store_true", help="nur mit --demo: Thema Sturm zum Symbol (zum Beispiel --thema Regen --sturm)")
     ap.add_argument("--bunt", action="store_true", help="nur mit --demo: moeglichst viele verschiedene Icons in der Tagesleiste")
+    ap.add_argument("--beschr", choices=("alle", "aenderung", "keine"), default="alle", help="Tabelle: auch Sonne/Wolken beschreiben (alle Zeilen, nur bei Aenderung oder keine); Standard: alle")
     ap.add_argument("--static", action="store_true", help="Standbild-Variante statt Rive")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
@@ -761,7 +779,7 @@ def main():
         ton = tonspuren(jetzt.date(), th, sym, schneewind)
         bg = "Schnee_wind" if schneewind else f"Sturm_{sym}" if th == "Sturm" and sym == "Regen" else th    # Farbverlauf
         print("Ton:", " ".join(t.name for t in ton))
-        render_rive(zeiten, datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
+        render_rive(beschreibungen(zeiten, a.beschr), datum, OUT / "wetter.mp4", satz, ton=ton, niederschlag_titel="Schnee" if schnee else "Regen",
                     wind=int(round(mitte["wind"])), feuchte=int(round(mitte["feuchte"])),
                     sonnenaufgang=auf, sonnenuntergang=unter, farben=verlauf_farben(zeiten, bg), dunkel=thema(bg)[2], feiertag="Sturmflut" if flut else fest or ist_dom, zahl_weiss=not thema(bg)[2], hintergrund=thema(bg)[:2],
                     tag_symbol=sym, tages_temp=f"{fmt(mitte['tmin']).rstrip('°')} / {fmt(mitte['tmax'])}", gelb=th != "Hitze",

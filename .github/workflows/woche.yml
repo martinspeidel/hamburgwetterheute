@@ -2,14 +2,15 @@ name: Hamburg Wetter Wochenvorschau
 
 on:
   schedule:
-    # Sonntag, Veroeffentlichung um 17 Uhr Berliner Zeit. Drei Starts (13:20, 14:20, 15:20 UTC), weil GitHub Zeitplaene gelegentlich
-    # verspaetet oder verschluckt und die Uhr zwischen Sommer- und Winterzeit wechselt. Der Schritt "Pruefen" laesst nur Starts
-    # am Sonntag zwischen 15 und 18:59 Uhr Berliner Zeit durch, und nur, solange fuer heute noch nichts gepostet wurde.
-    - cron: "20 13,14,15 * * 0"
+    # Sonntag, Veroeffentlichung um 17 Uhr Berliner Zeit. Viele Starts (13:20 bis 22:20 UTC, stuendlich), weil GitHub Zeitplaene oft um Stunden
+    # verspaetet oder ganz verschluckt (am 27.12.2026 kam kein Start vor 19 Uhr) und die Uhr zwischen Sommer- und Winterzeit wechselt.
+    # Der Schritt "Pruefen" laesst nur Starts am Sonntag ab 15 Uhr Berliner Zeit durch (bis Mitternacht), und nur, solange fuer heute
+    # noch nichts gepostet wurde. Ein verspaeteter Lauf postet wenige Minuten nach dem Start.
+    - cron: "20 13,14,15,16,17,18,19,20,21,22 * * 0"
   workflow_dispatch:   # manuell startbar; cron-job.org startet mit automatisch=true
     inputs:
       automatisch:
-        description: "true = wie der Zeitplan (nur Sonntag 15-19 Uhr, nur einmal pro Woche); sonst immer posten"
+        description: "true = wie der Zeitplan (nur Sonntag ab 15 Uhr, nur einmal pro Woche); sonst immer posten"
         type: string
         default: "false"
 
@@ -26,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pruefen (Sonntag 15-19 Uhr, heute noch nicht gepostet)
+      - name: Pruefen (Sonntag ab 15 Uhr, heute noch nicht gepostet)
         id: zeit
         env:
           AUTOMATISCH: ${{ inputs.automatisch }}
@@ -35,10 +36,10 @@ jobs:
           WT=$(TZ=Europe/Berlin date +%u)
           HEUTE=$(TZ=Europe/Berlin date +%F)
           GEPOSTET=$(cat public/gepostet_woche.txt 2>/dev/null || echo "")
-          # Manueller Klick: immer posten. Zeitplan und cron-job.org (automatisch=true): Wochentag, Zeitfenster und Schutz vor doppelten Posts.
+          # Manueller Klick: immer posten. Zeitplan und cron-job.org (automatisch=true): Wochentag, Uhrzeit und Schutz vor doppelten Posts.
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$AUTOMATISCH" != "true" ]; then
             echo "go=true" >> $GITHUB_OUTPUT
-          elif [ "$WT" = "7" ] && [ "$((10#$H))" -ge 15 ] && [ "$((10#$H))" -lt 19 ] && [ "$GEPOSTET" != "$HEUTE" ]; then
+          elif [ "$WT" = "7" ] && [ "$((10#$H))" -ge 15 ] && [ "$GEPOSTET" != "$HEUTE" ]; then
             echo "go=true" >> $GITHUB_OUTPUT
           else
             echo "go=false" >> $GITHUB_OUTPUT

@@ -49,7 +49,7 @@ schrift.load().then(() => { document.fonts.add(schrift); r = new rive.Rive({buff
     setz('number', 'wortGroesse', 100 * Math.min(1, 420 / Math.max(...W.map(w => breite(w, 100)))));
     setz('number', 'kopfGroesse', Math.min(72, 72 * 870 / breite(D.string.spruch, 72)));
     D.symbol.forEach((s, i) => { const o = inst.viewModel('icon' + (i + 1));
-      o.number('symbol').value = s; o.boolean('laeuft').value = false; o.number('hintenGroesse').value = 100;
+      o.number('symbol').value = s; o.boolean('laeuft').value = false; o.number('hintenGroesse').value = 0;   // keine blasse Zweitwolke hinter der Wolke
       o.color('tinte').value = D.ink[0]; o.color('tinteHalb').value = D.ink[1]; o.color('tinteZahl').value = D.ink[0]; });
     r.bindViewModelInstance(inst);
     window.ready = true;
